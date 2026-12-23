@@ -7,7 +7,7 @@
     "dev": "vite",
     "demo": "node dev/servidor-demo.mjs",
     "build": "tsc --noEmit && vite build",
-    "test": "DEMO_DIR=.demo-prueba DEMO_PG=54328 node dev/probar-permisos.mjs"
+    "test": "DEMO_DIR=.demo-prueba DEMO_PG=54328 DEMO_API=54321 node dev/probar-permisos.mjs"
   },
   "dependencies": {
     "react": "19.2.8",

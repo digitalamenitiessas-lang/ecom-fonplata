@@ -4,9 +4,16 @@ import { useCallback, useEffect, useState } from 'react'
 export const sb = createClient(import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY)
 
 export type Rol = 'admin' | 'ecom' | 'ialab' | 'fonplata' | 'inscripto'
-export type Perfil = { id: string; email: string; nombre: string; rol: Rol; activo: boolean }
+export type Perfil = { id: string; email: string; nombre: string; rol: Rol; activo: boolean; usuario: string | null; persona_id: string | null; clave_provisoria: boolean }
 export type Fila = Record<string, any>
 export const ROLES: Record<Rol, string> = { admin: 'Administración ECOM', ecom: 'Equipo ECOM', ialab: 'UBA IALAB', fonplata: 'FONPLATA', inscripto: 'Inscripto' }
+/** Se ingresa con correo, usuario corto o DNI. Los dos últimos usan un correo técnico que no recibe mensajes. */
+export const aCorreo = (u: string) => { const x = u.trim().toLowerCase(); return x.includes('@') ? x : `${/^[\d.\s]+$/.test(x) ? x.replace(/\D/g, '') : x}@interno.invalid` }
+export async function usuarios(cuerpo: Fila): Promise<{ usuario?: string; clave: string }> {
+  const { data, error } = await sb.functions.invoke('usuarios', { body: cuerpo })
+  if (error) { const d = await (error as any).context?.json?.().catch(() => null); throw new Error(d?.error || 'No hay conexión con el servidor. Vuelva a intentar.') }
+  return data
+}
 export const gestiona = (r: Rol) => r === 'admin' || r === 'ecom'
 
 export const dinero = (n: number) => 'US$ ' + Number(n).toLocaleString('es-AR')
@@ -18,8 +25,9 @@ export function mensajeError(e: any): string {
   const m = String(e?.message || e || '')
   if (e?.code === '42501') return 'Su rol no permite esta acción.'
   if (e?.code === '23505') return 'Ya existe un registro con esos datos.'
-  if (/Invalid login/i.test(m)) return 'El correo o la contraseña no coinciden.'
-  if (/rate limit|security purposes/i.test(m)) return 'Se pidieron demasiados enlaces. Espere unos minutos y vuelva a intentar.'
+  if (/Invalid login/i.test(m)) return 'El usuario o la contraseña no coinciden.'
+  if (/different from the old/i.test(m)) return 'Elija una contraseña distinta de la provisoria.'
+  if (/rate limit|security purposes/i.test(m)) return 'Hubo demasiados intentos. Espere unos minutos y vuelva a intentar.'
   if (/fetch|network/i.test(m)) return 'No hay conexión con el servidor. Revise su red y vuelva a intentar.'
   return m || 'No se pudo completar la acción.'
 }

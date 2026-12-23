@@ -13,7 +13,7 @@ import Informes from './paginas/Informes'
 import Mensajes from './paginas/Mensajes'
 import Novedades from './paginas/Novedades'
 import MiCurso from './paginas/MiCurso'
-import { Cuenta, Registro, Usuarios } from './paginas/Administracion'
+import { ClaveNueva, Cuenta, Registro, Usuarios } from './paginas/Administracion'
 
 type Pag = { t: string; i: any; C: (p: { yo: Perfil }) => any; roles: Rol[]; g: string }
 const E: Rol[] = ['admin', 'ecom'], T: Rol[] = [...E, 'ialab', 'fonplata']
@@ -39,13 +39,14 @@ export default function App() {
 }
 
 function Dentro({ id }: { id: string }) {
-  const { datos, error } = useDatos(() => tabla('perfiles', 'id', true, ['id', id]), [id])
+  const { datos, error, recargar } = useDatos(() => tabla('perfiles', 'id', true, ['id', id]), [id])
   const [hash, setHash] = useState(location.hash.slice(1)); const [menu, setMenu] = useState(false)
   useEffect(() => { const f = () => { setHash(location.hash.slice(1)); setMenu(false); scrollTo(0, 0) }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, [])
   if (error) return <div className="centro"><Falla>{error}</Falla><button className="boton" onClick={() => location.reload()}>Reintentar</button></div>
   if (!datos) return <Cargando />
   const yo = datos[0] as Perfil | undefined
-  if (!yo?.activo) return <div className="centro"><Barras /><h1>Su correo todavía no tiene acceso</h1><p>Pida a la administración de ECOM que lo habilite. Si se inscribió a un curso, ingrese con el mismo correo que usó en la inscripción.</p><button className="boton" onClick={() => sb.auth.signOut()}>Salir</button></div>
+  if (!yo?.activo) return <div className="centro"><Barras /><h1>Su usuario no está habilitado</h1><p>Pida a la administración de ECOM que lo habilite.</p><button className="boton" onClick={() => sb.auth.signOut()}>Salir</button></div>
+  if (yo.clave_provisoria) return <div className="centro"><Barras /><h1>Elija su contraseña</h1><p>La que usó para entrar es provisoria. Defina una propia para continuar.</p><ClaveNueva listo={recargar} /><button className="enlace" onClick={() => sb.auth.signOut()}>Salir</button></div>
   const mias = Object.entries(PAGINAS).filter(([, p]) => p.roles.includes(yo.rol))
   const clave = hash.split('/')[0]; const actual = clave === 'cuenta' ? 'cuenta' : mias.some(([k]) => k === clave) ? clave : mias[0][0]
   const C = actual === 'cuenta' ? Cuenta : PAGINAS[actual].C

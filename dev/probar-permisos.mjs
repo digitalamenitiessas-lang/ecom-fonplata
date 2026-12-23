@@ -1,5 +1,5 @@
 // Comprueba en Postgres real que cada rol vea y haga solo lo que le corresponde.
-import { iniciar, usuario, como, psql } from './servidor-demo.mjs'
+import { iniciar, servir, usuario, como, psql } from './servidor-demo.mjs'
 const parar = iniciar(); let fallas = 0, total = 0
 const ver = (n, ok, extra = '') => { total++; if (!ok) fallas++; console.log(`${ok ? 'ok   ' : 'FALLA'} ${n}${ok ? '' : ' ' + JSON.stringify(extra)}`) }
 try {
@@ -48,6 +48,38 @@ try {
   igual('FONPLATA acusa recibo', hace('fonplata', "insert into public.informe_acuses(informe_id,resultado) select id,'recibido' from public.informes"), 1)
   igual('IALAB no presenta directo a FONPLATA', hace('ialab', "insert into public.informes(titulo,tipo,para_fonplata) values('x','avance',true)"), '42501')
   igual('el autor no se puede falsear', hace('ialab', `insert into public.informes(titulo,tipo,autor) values('x','avance','${u.ecom}')`), '42501')
+  // Gestión de usuarios, por la API completa.
+  const web = servir(); await new Promise(r => web.on('listening', r)); const B = `http://127.0.0.1:${process.env.DEMO_API || 54320}`
+  const post = async (r, d, t, m = 'POST') => { const x = await fetch(B + r, { method: m, headers: { 'content-type': 'application/json', ...(t ? { authorization: `Bearer ${t}` } : {}) }, body: JSON.stringify(d) }); return { s: x.status, d: await x.json() } }
+  const entrar = async (email, password = 'demo-local') => (await post('/auth/v1/token', { email, password })).d.access_token
+  const fn = (d, t) => post('/functions/v1/usuarios', d, t)
+  const ta = await entrar('admin@demo.local')
+  igual('sin sesión no se crean usuarios', (await fn({ accion: 'crear' })).s, 401)
+  for (const r of ['ecom', 'ialab', 'fonplata', 'inscripto', 'ajeno']) igual(`${r} no crea usuarios`, (await fn({ accion: 'crear', nombre: 'X', usuario: 'intruso', rol: 'admin' }, await entrar(`${r}@demo.local`))).s, 403)
+  igual('nadie salvo el servidor registra usuarios', como(u.admin, `select public.registrar_clave('${u.admin}','${u.ecom}',true)`).code, '42501')
+  const a1 = await fn({ accion: 'crear', nombre: 'Prueba Corta', usuario: 'P.Corta', rol: 'ecom' }, ta)
+  ver('admin crea un usuario corto con clave provisoria', a1.s === 200 && a1.d.usuario === 'p.corta' && /^[A-Z][a-z]+-[a-z]+-[a-z]+-\d{4}$/.test(a1.d.clave), a1)
+  igual('no se repite un usuario', (await fn({ accion: 'crear', nombre: 'Otra', usuario: 'p.corta', rol: 'ecom' }, ta)).s, 400)
+  igual('no se aceptan espacios en el usuario', (await fn({ accion: 'crear', nombre: 'Otra', usuario: 'p corta', rol: 'ecom' }, ta)).s, 400)
+  const t1 = await entrar('p.corta@interno.invalid', a1.d.clave); u.corta = usuario('p.corta@interno.invalid').id
+  ver('entra con la clave provisoria', !!t1); igual('con clave provisoria no ve datos', [n('corta', 'personas'), n('corta', 'metas')], [0, 0])
+  igual('no puede quitarse la marca', hace('corta', 'update public.perfiles set clave_provisoria=false'), '42501')
+  igual('no puede conservar la provisoria', (await post('/auth/v1/user', { password: a1.d.clave }, t1, 'PUT')).s, 422)
+  await post('/auth/v1/user', { password: 'una-clave-propia' }, t1, 'PUT'); ver('al elegir la suya accede a su rol', n('corta', 'personas') > 0)
+  psql(`insert into auth.sessions(user_id) values ('${u.corta}')`)
+  const r1 = await fn({ accion: 'restablecer', id: u.corta }, ta)
+  igual('restablecer: la clave anterior no sirve', await entrar('p.corta@interno.invalid', 'una-clave-propia'), undefined)
+  ver('restablecer: entra la nueva', !!await entrar('p.corta@interno.invalid', r1.d.clave)); igual('restablecer: bloquea y cierra sesiones', [n('corta', 'personas'), real(`select count(*) from auth.sessions where user_id='${u.corta}'`)], [0, 0])
+  const per = real("select row_to_json(p) from public.personas p join public.inscripciones i on i.persona_id=p.id where p.dni is not null and cardinality(p.emails)=0 order by p.id limit 1")
+  igual('un inscripto exige persona vinculada', (await fn({ accion: 'crear', nombre: 'X', usuario: 'sinpersona', rol: 'inscripto' }, ta)).s, 400)
+  igual('un alta fallida no deja la cuenta creada', usuario('sinpersona@interno.invalid'), null)
+  const i1 = await fn({ accion: 'crear', nombre: per.nombre, usuario: per.dni, rol: 'inscripto', persona: per.id }, ta)
+  const ti = await entrar(`${per.dni}@interno.invalid`, i1.d.clave); await post('/auth/v1/user', { password: 'otra-clave-propia' }, ti, 'PUT'); u.dni = usuario(`${per.dni}@interno.invalid`).id
+  igual('inscripto sin correo ve lo suyo con el DNI', como(u.dni, 'select public.mi_participacion()').datos.map(x => x.nombre).filter(x => x !== per.nombre).length + '/' + (como(u.dni, 'select jsonb_array_length(public.mi_participacion())').datos >= 1), '0/true')
+  igual('una persona no tiene dos usuarios', (await fn({ accion: 'crear', nombre: per.nombre, usuario: 'segundo', rol: 'inscripto', persona: per.id }, ta)).s, 400)
+  igual('suspendido no ve nada', [hace('admin', `update public.perfiles set activo=false where id='${u.dni}'`), como(u.dni, 'select public.mi_participacion()').code], [1, '42501'])
+  igual('altas y restablecimientos quedan en el registro', real("select count(*) from public.auditoria where tabla='perfiles' and registro='p.corta' and usuario='admin@demo.local'"), 2)
+  web.close()
   igual('solo el admin lee la auditoría', [n('ecom', 'auditoria'), n('admin', 'auditoria') > 0], [0, true])
 } finally { parar() }
 console.log(`\n${total - fallas} de ${total} controles correctos`); process.exit(fallas ? 1 : 0)
