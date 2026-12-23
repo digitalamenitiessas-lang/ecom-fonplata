@@ -1,14 +1,18 @@
 import { useEffect, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { BarChart3, BookOpen, FileText, Landmark, LayoutDashboard, ListChecks, LogOut, Megaphone, Menu, MessagesSquare, ScrollText, UserCog, Users } from 'lucide-react'
+import { BarChart3, BookOpen, ClipboardList, Sparkles, FileText, Landmark, LayoutDashboard, ListChecks, LogOut, Megaphone, Menu, MessagesSquare, ScrollText, UserCog, Users } from 'lucide-react'
 import { ROLES, sb, tabla, useDatos, type Perfil, type Rol } from './base'
 import { Barras, Cargando, Falla } from './ui'
+import Chat from './Chat'
+import { enfocar, useFoco } from './foco'
 import Ingreso from './paginas/Ingreso'
 import Tablero from './paginas/Tablero'
 import Plan from './paginas/Plan'
 import Presupuesto from './paginas/Presupuesto'
 import Asuntos from './paginas/Asuntos'
 import Formacion from './paginas/Formacion'
+import Datos from './paginas/Datos'
+import Asistente from './paginas/Asistente'
 import Informes from './paginas/Informes'
 import Mensajes from './paginas/Mensajes'
 import Novedades from './paginas/Novedades'
@@ -21,6 +25,8 @@ const PAGINAS: Record<string, Pag> = {
   curso: { t: 'Mi curso', i: BookOpen, C: MiCurso, roles: ['inscripto'], g: '' },
   tablero: { t: 'Tablero', i: LayoutDashboard, C: Tablero, roles: T, g: 'Proyecto' },
   asuntos: { t: 'Observaciones', i: ListChecks, C: Asuntos, roles: T, g: 'Proyecto' },
+  datos: { t: 'Datos de ECOM', i: ClipboardList, C: Datos, roles: [...E, 'ialab'], g: 'Proyecto' },
+  asistente: { t: 'Asistente', i: Sparkles, C: Asistente, roles: [...E, 'ialab'], g: 'Proyecto' },
   plan: { t: 'Plan de trabajo', i: BarChart3, C: Plan, roles: T, g: 'Proyecto' },
   presupuesto: { t: 'Presupuesto', i: Landmark, C: Presupuesto, roles: T, g: 'Proyecto' },
   formacion: { t: 'Formación', i: Users, C: Formacion, roles: T, g: 'Proyecto' },
@@ -42,6 +48,7 @@ function Dentro({ id }: { id: string }) {
   const { datos, error, recargar } = useDatos(() => tabla('perfiles', 'id', true, ['id', id]), [id])
   const [hash, setHash] = useState(location.hash.slice(1)); const [menu, setMenu] = useState(false)
   useEffect(() => { const f = () => { setHash(location.hash.slice(1)); setMenu(false); scrollTo(0, 0) }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, [])
+  const focos = useFoco(), listo = !!datos; useEffect(() => enfocar(focos), [focos, listo])
   if (error) return <div className="centro"><Falla>{error}</Falla><button className="boton" onClick={() => location.reload()}>Reintentar</button></div>
   if (!datos) return <Cargando />
   const yo = datos[0] as Perfil | undefined
@@ -59,5 +66,6 @@ function Dentro({ id }: { id: string }) {
     </aside>
     <main id="contenido" tabIndex={-1}><C yo={yo} />
       <footer className="socios"><span>Participan</span><img src="/logos/ecom-color.png" alt="ECOM" /><img src="/logos/fonplata.png" alt="FONPLATA, Banco de Desarrollo" /><img src="/logos/ialab.svg" alt="UBA IALAB" /></footer></main>
+    {[...E, 'ialab'].includes(yo.rol) && <Chat secciones={{ ...Object.fromEntries(mias.map(([k, p]) => [k, p.t])), cuenta: 'Mi cuenta' }} />}
   </div>
 }

@@ -10,8 +10,8 @@ export const Vacio = ({ titulo, children }: { titulo: string; children?: ReactNo
 
 export const Titulo = ({ t, children, acciones }: { t: string; children?: ReactNode; acciones?: ReactNode }) =>
   <header className="titulo"><div><h1>{t}</h1>{children && <p>{children}</p>}</div>{acciones && <div className="acciones">{acciones}</div>}</header>
-export const Panel = ({ t, extra, children, className = '' }: { t?: ReactNode; extra?: ReactNode; children: ReactNode; className?: string }) =>
-  <section className={'panel ' + className}>{t && <div className="panel-t"><h2>{t}</h2>{extra}</div>}{children}</section>
+export const Panel = ({ t, extra, children, className = '', foco }: { foco?: string; t?: ReactNode; extra?: ReactNode; children: ReactNode; className?: string }) =>
+  <section className={'panel ' + className} data-foco={foco}>{t && <div className="panel-t"><h2>{t}</h2>{extra}</div>}{children}</section>
 
 const E: Record<string, [string, string, any]> = {
   pendiente: ['Pendiente', 'gris', CircleDashed], en_curso: ['En curso', 'azul', Clock], completada: ['Completada', 'verde', Check], demorada: ['Demorada', 'rojo', AlertTriangle],

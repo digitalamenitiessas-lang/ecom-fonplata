@@ -12,7 +12,7 @@ export default function Asuntos({ yo }: { yo: Perfil }) {
   if (!datos) return <Cargando />
   const ed = gestiona(yo.rol), sel = datos.find(a => a.id === id)
   return <><Titulo t="Observaciones" acciones={ed && <button className="boton" onClick={() => setNuevo(true)}><Plus size={17} />Agregar</button>}>{yo.rol === 'fonplata' ? 'Estado y respuesta de cada observación planteada por el Banco.' : 'Lo que falta responder, consultar o definir para avanzar con FONPLATA.'}</Titulo>
-    {Object.entries(TIPOS).map(([t, n]) => { const f = datos.filter(a => a.tipo === t); return f.length > 0 && <Panel key={t} t={n}><ul className="lista grande">{f.map(a => <li key={a.id}>
+    {Object.entries(TIPOS).map(([t, n]) => { const f = datos.filter(a => a.tipo === t); return f.length > 0 && <Panel key={t} t={n}><ul className="lista grande">{f.map(a => <li key={a.id} data-foco={`observacion:${a.id}`}>
       <button className="fila" onClick={() => setId(a.id)}><span>{a.titulo}{!a.visible_fonplata && <EyeOff size={14} aria-label="Interno, no visible para FONPLATA" />}</span><small>{a.detalle}</small><small><b>{a.responsable}</b>{a.vence && `, vence ${fecha(a.vence)}`}</small></button>
       <Elegir editable={ed} etiqueta={`Estado de ${a.titulo}`} valor={a.estado} opciones={ESTADOS} cambiar={async v => { await hacer(sb.from('asuntos').update({ estado: v }).eq('id', a.id)); recargar() }} /></li>)}</ul></Panel> })}
     {!datos.length && <Vacio titulo="No hay observaciones cargadas" />}

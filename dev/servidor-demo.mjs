@@ -7,6 +7,8 @@ import { execFileSync, spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import { atender } from '../supabase/functions/usuarios/atender.ts'
+import { atender as charlar } from '../supabase/functions/chat/atender.ts'
+import { atender as asistir } from '../supabase/functions/asistente/atender.ts'
 
 const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const bin = process.env.PG_BIN || '/opt/homebrew/opt/postgresql@18/bin'
@@ -27,7 +29,7 @@ export function iniciar() {
     create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;`)
   for (const carpeta of ['migrations', 'privado']) {
     const d = path.join(raiz, 'supabase', carpeta)
-    const orden = ['proyecto.sql', 'internos.sql', 'personas.sql']
+    const orden = ['proyecto.sql', 'internos.sql', 'datos.sql', 'personas.sql']
     const lista = carpeta === 'migrations' ? fs.readdirSync(d).sort() : orden.filter(f => fs.existsSync(path.join(d, f)))
     for (const f of lista) if (f.endsWith('.sql')) psql(fs.readFileSync(path.join(d, f), 'utf8'))
   }
@@ -98,6 +100,8 @@ export function servir() {
           return fin(200, { access_token: `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: u.id, exp, role: 'authenticated' })}.${b64('demo')}`, token_type: 'bearer', expires_in: 36000, expires_at: exp, refresh_token: u.id, user: ficha(u) })
         }
         if (url.pathname === '/functions/v1/usuarios') return atender(new Request(url, { method: q.method, headers: { authorization: q.headers.authorization || '' }, body: c }), `http://127.0.0.1:${API}`, SERVICIO).then(async x => fin(x.status, await x.json()))
+        if (url.pathname === '/functions/v1/asistente') return asistir(new Request(url, { method: q.method, headers: { authorization: q.headers.authorization || '' }, body: c }), `http://127.0.0.1:${API}`, SERVICIO, { clave: process.env.OPENROUTER_API_KEY, modelo: process.env.OPENROUTER_MODEL, url: process.env.OPENROUTER_URL }).then(async x => fin(x.status, await x.json()))
+        if (url.pathname === '/functions/v1/chat') return charlar(new Request(url, { method: q.method, headers: { authorization: q.headers.authorization || '' }, body: c }), `http://127.0.0.1:${API}`, { clave: process.env.OPENROUTER_API_KEY, modelo: process.env.OPENROUTER_MODEL, url: process.env.OPENROUTER_URL }).then(async x => fin(x.status, await x.json()))
         if (url.pathname.startsWith('/auth/v1/admin/users')) { if (sub(q) !== SERVICIO) return fin(401, {}); const x = admin(q.method, url.pathname.split('/')[5], cuerpo); return fin(x.s, x.d) }
         if (url.pathname === '/auth/v1/user' && q.method === 'PUT') {
           if (psql(`select encrypted_password from auth.users where id=${lit(sub(q))}`) === cuerpo.password) return fin(422, { error_code: 'same_password', msg: 'New password should be different from the old password.' })

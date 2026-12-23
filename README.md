@@ -34,3 +34,11 @@ Con Supabase: copiar `.env.example` a `.env.local` y completar la URL y la clave
 ## Datos privados
 
 `supabase/privado` contiene datos personales y documentación interna. Está excluido del repositorio y se carga aparte, después de las migraciones, en este orden: `proyecto.sql`, `internos.sql`, `personas.sql`, `acceso.sql`. La demo y los controles también los necesitan.
+
+## Asistente de IA
+
+La función `asistente` consulta un modelo por OpenRouter con los datos que puede ver quien pregunta, sin la nómina. Necesita el secreto `OPENROUTER_API_KEY` en Supabase (Edge Functions, Secrets). `OPENROUTER_MODEL` es opcional. Las preguntas que completa ECOM se cargan con `supabase/privado/datos.sql`, después de `internos.sql`.
+
+## Chat de consultas
+
+La función `chat` responde preguntas desde el botón flotante, para ECOM e IALAB. Usa la misma clave de OpenRouter y lee con los permisos de quien pregunta. No recibe la nómina, los mensajes ni los usuarios. Cada respuesta abre la pantalla que corresponde y resalta los elementos: la IA propone el destino (`plan/actividad:1.1`), la función descarta lo que no existe y la interfaz lo busca por `data-foco`. Para que un elemento nuevo se pueda señalar, agregarlo en `PANTALLAS` y en la consigna de `chat/atender.ts`, con el mismo `data-foco` en la pantalla. Si hay un texto sin guardar, el chat ofrece el enlace en lugar de cambiar de pantalla. Admite 100 consultas diarias por persona y no guarda el contenido.
