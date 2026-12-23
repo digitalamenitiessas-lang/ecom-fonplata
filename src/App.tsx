@@ -1,0 +1,62 @@
+import { useEffect, useState } from 'react'
+import type { Session } from '@supabase/supabase-js'
+import { BarChart3, BookOpen, FileText, Landmark, LayoutDashboard, ListChecks, LogOut, Megaphone, Menu, MessagesSquare, ScrollText, UserCog, Users } from 'lucide-react'
+import { ROLES, sb, tabla, useDatos, type Perfil, type Rol } from './base'
+import { Barras, Cargando, Falla } from './ui'
+import Ingreso from './paginas/Ingreso'
+import Tablero from './paginas/Tablero'
+import Plan from './paginas/Plan'
+import Presupuesto from './paginas/Presupuesto'
+import Asuntos from './paginas/Asuntos'
+import Formacion from './paginas/Formacion'
+import Informes from './paginas/Informes'
+import Mensajes from './paginas/Mensajes'
+import Novedades from './paginas/Novedades'
+import MiCurso from './paginas/MiCurso'
+import { Cuenta, Registro, Usuarios } from './paginas/Administracion'
+
+type Pag = { t: string; i: any; C: (p: { yo: Perfil }) => any; roles: Rol[]; g: string }
+const E: Rol[] = ['admin', 'ecom'], T: Rol[] = [...E, 'ialab', 'fonplata']
+const PAGINAS: Record<string, Pag> = {
+  curso: { t: 'Mi curso', i: BookOpen, C: MiCurso, roles: ['inscripto'], g: '' },
+  tablero: { t: 'Tablero', i: LayoutDashboard, C: Tablero, roles: T, g: 'Proyecto' },
+  asuntos: { t: 'Observaciones', i: ListChecks, C: Asuntos, roles: T, g: 'Proyecto' },
+  plan: { t: 'Plan de trabajo', i: BarChart3, C: Plan, roles: T, g: 'Proyecto' },
+  presupuesto: { t: 'Presupuesto', i: Landmark, C: Presupuesto, roles: T, g: 'Proyecto' },
+  formacion: { t: 'Formación', i: Users, C: Formacion, roles: T, g: 'Proyecto' },
+  informes: { t: 'Informes', i: FileText, C: Informes, roles: T, g: 'Comunicación' },
+  mensajes: { t: 'Mensajes', i: MessagesSquare, C: Mensajes, roles: [...T, 'inscripto'], g: 'Comunicación' },
+  novedades: { t: 'Novedades', i: Megaphone, C: Novedades, roles: [...E, 'ialab', 'inscripto'], g: 'Comunicación' },
+  usuarios: { t: 'Usuarios', i: UserCog, C: Usuarios, roles: ['admin'], g: 'Administración' },
+  registro: { t: 'Registro', i: ScrollText, C: Registro, roles: ['admin'], g: 'Administración' },
+}
+
+export default function App() {
+  const [s, setS] = useState<Session | null>()
+  useEffect(() => { sb.auth.getSession().then(r => setS(r.data.session)); return sb.auth.onAuthStateChange((_, x) => setS(x)).data.subscription.unsubscribe }, [])
+  if (s === undefined) return <Cargando />
+  return s ? <Dentro key={s.user.id} id={s.user.id} /> : <Ingreso />
+}
+
+function Dentro({ id }: { id: string }) {
+  const { datos, error } = useDatos(() => tabla('perfiles', 'id', true, ['id', id]), [id])
+  const [hash, setHash] = useState(location.hash.slice(1)); const [menu, setMenu] = useState(false)
+  useEffect(() => { const f = () => { setHash(location.hash.slice(1)); setMenu(false); scrollTo(0, 0) }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, [])
+  if (error) return <div className="centro"><Falla>{error}</Falla><button className="boton" onClick={() => location.reload()}>Reintentar</button></div>
+  if (!datos) return <Cargando />
+  const yo = datos[0] as Perfil | undefined
+  if (!yo?.activo) return <div className="centro"><Barras /><h1>Su correo todavía no tiene acceso</h1><p>Pida a la administración de ECOM que lo habilite. Si se inscribió a un curso, ingrese con el mismo correo que usó en la inscripción.</p><button className="boton" onClick={() => sb.auth.signOut()}>Salir</button></div>
+  const mias = Object.entries(PAGINAS).filter(([, p]) => p.roles.includes(yo.rol))
+  const clave = hash.split('/')[0]; const actual = clave === 'cuenta' ? 'cuenta' : mias.some(([k]) => k === clave) ? clave : mias[0][0]
+  const C = actual === 'cuenta' ? Cuenta : PAGINAS[actual].C
+  return <div className="marco">
+    <a className="saltar" href="#contenido" onClick={e => { e.preventDefault(); document.getElementById('contenido')?.focus() }}>Ir al contenido</a>
+    <aside className={menu ? 'abierto' : ''}>
+      <div className="marca"><img src="/logos/ecom-blanco.png" alt="ECOM" /><span>Ecosistema IA Chaco</span><button className="icono menu" aria-label="Menú" aria-expanded={menu} onClick={() => setMenu(!menu)}><Menu /></button></div>
+      <nav>{mias.map(([k, p], i) => <div key={k}>{p.g && p.g !== mias[i - 1]?.[1].g && <h3>{p.g}</h3>}<a href={'#' + k} aria-current={k === actual ? 'page' : undefined}><p.i size={18} />{p.t}</a></div>)}</nav>
+      <div className="pie"><a href="#cuenta"><b>{yo.nombre}</b><small>{ROLES[yo.rol]}</small></a><button className="icono" aria-label="Cerrar sesión" title="Cerrar sesión" onClick={() => sb.auth.signOut()}><LogOut size={18} /></button></div>
+    </aside>
+    <main id="contenido" tabIndex={-1}><C yo={yo} />
+      <footer className="socios"><span>Participan</span><img src="/logos/ecom-color.png" alt="ECOM" /><img src="/logos/fonplata.png" alt="FONPLATA, Banco de Desarrollo" /><img src="/logos/ialab.svg" alt="UBA IALAB" /></footer></main>
+  </div>
+}

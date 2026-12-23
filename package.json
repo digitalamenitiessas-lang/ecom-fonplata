@@ -1,0 +1,25 @@
+{
+  "name": "ecosistema-ia-chaco",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "demo": "node dev/servidor-demo.mjs",
+    "build": "tsc --noEmit && vite build",
+    "test": "DEMO_DIR=.demo-prueba DEMO_PG=54328 node dev/probar-permisos.mjs"
+  },
+  "dependencies": {
+    "react": "19.2.8",
+    "react-dom": "19.2.8",
+    "@supabase/supabase-js": "2.112.2",
+    "lucide-react": "1.30.0"
+  },
+  "devDependencies": {
+    "vite": "6.4.1",
+    "@vitejs/plugin-react": "4.7.0",
+    "typescript": "5.9.3",
+    "@types/react": "19.2.18",
+    "@types/react-dom": "19.2.4"
+  }
+}

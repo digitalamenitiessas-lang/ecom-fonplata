@@ -1,0 +1,8 @@
+node_modules
+dist
+.env*
+!.env.example
+.demo*
+# Contiene datos personales (DNI, teléfonos, correos): nunca al repositorio.
+supabase/privado
+.DS_Store

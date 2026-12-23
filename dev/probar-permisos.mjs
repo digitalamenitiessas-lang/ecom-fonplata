@@ -1,0 +1,53 @@
+// Comprueba en Postgres real que cada rol vea y haga solo lo que le corresponde.
+import { iniciar, usuario, como, psql } from './servidor-demo.mjs'
+const parar = iniciar(); let fallas = 0, total = 0
+const ver = (n, ok, extra = '') => { total++; if (!ok) fallas++; console.log(`${ok ? 'ok   ' : 'FALLA'} ${n}${ok ? '' : ' ' + JSON.stringify(extra)}`) }
+try {
+  const u = Object.fromEntries(['admin', 'ecom', 'ialab', 'fonplata', 'inscripto', 'ajeno'].map(r => [r, usuario(`${r}@demo.local`).id]))
+  const n = (r, t, w = 'true') => { const x = como(u[r], `select count(*) from public.${t} where ${w}`); return x.ok ? x.datos : x.code }
+  const hace = (r, sql) => { const x = como(u[r], `with x as (${sql} returning 1) select count(*) from x`); return x.ok ? x.datos : x.code }
+  const real = q => JSON.parse(psql(q))
+  const igual = (nombre, a, b) => ver(nombre, JSON.stringify(a) === JSON.stringify(b), { obtenido: a, esperado: b })
+  igual('ECOM ve todas las personas', n('ecom', 'personas'), real('select count(*) from public.personas'))
+  for (const r of ['ialab', 'fonplata', 'inscripto', 'ajeno']) igual(`${r} no lee la tabla de personas`, n(r, 'personas'), 0)
+  igual('anónimo no lee nada', como(null, 'select count(*) from public.personas').code, '42501')
+  igual('anónimo no ejecuta el resumen', como(null, 'select public.resumen_ediciones()').code, '42501')
+  igual('IALAB: nómina sin DNI ni contacto', como(u.ialab, `select count(*) from jsonb_array_elements(public.nomina('2026-resistencia')) e where e->>'dni' is not null or e->>'emails' is not null or e->>'telefono' is not null or e->>'observaciones' is not null`).datos, 0)
+  igual('IALAB: nómina completa', como(u.ialab, `select jsonb_array_length(public.nomina('2026-resistencia'))`).datos, real("select count(*) from public.inscripciones where edicion_id='2026-resistencia'"))
+  igual('FONPLATA no accede a la nómina', como(u.fonplata, `select public.nomina('2026-resistencia')`).code, '42501')
+  igual('inscripto no accede al resumen', como(u.inscripto, 'select public.resumen_ediciones()').code, '42501')
+  const res = como(u.fonplata, 'select public.resumen_ediciones()').datos
+  igual('FONPLATA ve el resumen: personas y cumplimiento', res.map(e => [e.personas, e.cumplen]), real(`select json_agg(json_build_array(t, c) order by id) from (select e.id, count(i.id) t, count(*) filter (where cardinality(e.sesiones) > 0 and (select count(*) from public.asistencias a where a.inscripcion_id = i.id) >= e.umbral * cardinality(e.sesiones)) c from public.ediciones e left join public.inscripciones i on i.edicion_id = e.id group by e.id) x`))
+  igual('asistencia por encuentro', res[0].por_sesion, real("select json_object_agg(sesion, c) from (select sesion, count(*) c from public.asistencias group by 1 order by 1) x"))
+  igual('FONPLATA ve solo los asuntos publicados', n('fonplata', 'asuntos'), real('select count(*) from public.asuntos where visible_fonplata'))
+  igual('FONPLATA no ve la propuesta de tramos', n('fonplata', 'desembolsos', "version='propuesta'"), 0)
+  igual('IALAB ve pendientes internos', n('ialab', 'asuntos'), real('select count(*) from public.asuntos'))
+  ver('ECOM agrega nota interna', hace('ecom', `insert into public.asunto_notas(asunto_id,texto) select id,'nota' from public.asuntos where orden=1`) === 1)
+  igual('FONPLATA no ve notas internas', n('fonplata', 'asunto_notas'), 0)
+  igual('FONPLATA no edita el plan', hace('fonplata', "update public.actividades set estado='completada'"), 0)
+  igual('IALAB no edita el presupuesto', hace('ialab', 'update public.rubros set ejecutado=1'), 0)
+  igual('ECOM no cambia el monto aprobado', hace('ecom', 'update public.rubros set monto=1'), '42501')
+  igual('nadie se sube de rol', hace('ecom', "update public.perfiles set rol='admin'"), 0)
+  igual('ECOM no invita', hace('ecom', "insert into public.invitaciones(email,rol) values('x@x.com','admin')"), '42501')
+  igual('usuario ajeno no tiene perfil', n('ajeno', 'perfiles'), 0)
+  igual('usuario ajeno no ve ediciones', n('ajeno', 'ediciones'), 0)
+  ver('no se puede quitar al único admin', !como(u.admin, `with x as (update public.perfiles set activo=false where rol='admin' returning 1) select count(*) from x`).ok)
+  igual('inscripto ve solo su perfil', n('inscripto', 'perfiles'), 1)
+  ver('inscripto ve su participación', como(u.inscripto, 'select jsonb_array_length(public.mi_participacion())').datos >= 1)
+  ver('inscripto abre consulta', hace('inscripto', "insert into public.hilos(asunto,canal) values('Certificado','consulta')") === 1)
+  igual('inscripto no escribe a FONPLATA', hace('inscripto', "insert into public.hilos(asunto,canal) values('x','fonplata')"), '42501')
+  igual('FONPLATA no ve consultas de inscriptos', n('fonplata', 'hilos'), 0)
+  hace('ecom', "insert into public.hilos(asunto,canal) values('interno','ecom')")
+  igual('IALAB no ve hilos internos de ECOM', n('ialab', 'hilos', "canal='ecom'"), 0)
+  hace('ecom', "insert into public.informes(titulo,tipo,para_fonplata) values('Avance','avance',true)")
+  igual('FONPLATA no ve borradores', n('fonplata', 'informes'), 0)
+  hace('ecom', "update public.informes set estado='presentado'")
+  igual('FONPLATA ve el informe presentado', n('fonplata', 'informes'), 1)
+  igual('IALAB no ve un informe que no le dirigieron', n('ialab', 'informes'), 0)
+  igual('un informe presentado no se modifica', hace('ecom', "update public.informes set titulo='otro'"), 0)
+  igual('FONPLATA acusa recibo', hace('fonplata', "insert into public.informe_acuses(informe_id,resultado) select id,'recibido' from public.informes"), 1)
+  igual('IALAB no presenta directo a FONPLATA', hace('ialab', "insert into public.informes(titulo,tipo,para_fonplata) values('x','avance',true)"), '42501')
+  igual('el autor no se puede falsear', hace('ialab', `insert into public.informes(titulo,tipo,autor) values('x','avance','${u.ecom}')`), '42501')
+  igual('solo el admin lee la auditoría', [n('ecom', 'auditoria'), n('admin', 'auditoria') > 0], [0, true])
+} finally { parar() }
+console.log(`\n${total - fallas} de ${total} controles correctos`); process.exit(fallas ? 1 : 0)
