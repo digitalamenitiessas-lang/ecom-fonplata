@@ -10,6 +10,7 @@ import { atender } from '../supabase/functions/usuarios/atender.ts'
 import { atender as charlar } from '../supabase/functions/chat/atender.ts'
 import { atender as alertar } from '../supabase/functions/alertas/atender.ts'
 import { atender as redactar } from '../supabase/functions/redactor/atender.ts'
+import { atender as avisar } from '../supabase/functions/avisos/atender.ts'
 import { atender as asistir } from '../supabase/functions/asistente/atender.ts'
 
 const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -46,6 +47,8 @@ export function iniciar() {
 export const usuario = correo => JSON.parse(psql(correo === 'inscripto@demo.local'
   ? `select row_to_json(u) from auth.users u join public.perfiles p using(id) where p.rol='inscripto' limit 1`
   : `select row_to_json(u) from auth.users u where email=${lit(correo)}`) || 'null')
+/** Las pruebas reemplazan la salida a los servicios de notificaciones. */
+export const avisos = { salir: undefined }
 export const SERVICIO = 'sb_secret_demo_local'
 const lit = v => v === null ? 'null' : `'${String(v).replaceAll("'", "''")}'`
 const id = n => { if (!/^[a-z_][a-z0-9_]*$/.test(n)) throw new Error('nombre inválido'); return `"${n}"` }
@@ -104,6 +107,7 @@ export function servir() {
         if (url.pathname === '/functions/v1/usuarios') return atender(new Request(url, { method: q.method, headers: { authorization: q.headers.authorization || '' }, body: c }), `http://127.0.0.1:${API}`, SERVICIO).then(async x => fin(x.status, await x.json()))
         if (url.pathname === '/functions/v1/asistente') return asistir(new Request(url, { method: q.method, headers: { authorization: q.headers.authorization || '' }, body: c }), `http://127.0.0.1:${API}`, SERVICIO, { clave: process.env.OPENROUTER_API_KEY, modelo: process.env.OPENROUTER_MODEL, url: process.env.OPENROUTER_URL }).then(async x => fin(x.status, await x.json()))
         if (url.pathname === '/functions/v1/redactor') return redactar(new Request(url, { method: q.method, headers: { authorization: q.headers.authorization || '' }, body: c }), `http://127.0.0.1:${API}`, SERVICIO, { clave: process.env.OPENROUTER_API_KEY, modelo: process.env.OPENROUTER_MODEL_INFORMES, url: process.env.OPENROUTER_URL }).then(async x => fin(x.status, await x.json()))
+        if (url.pathname === '/functions/v1/avisos') return avisar(new Request(url, { method: q.method, body: c }), `http://127.0.0.1:${API}`, SERVICIO, avisos.salir).then(async x => fin(x.status, await x.json()))
         if (url.pathname === '/functions/v1/alertas') return alertar(new Request(url, { method: q.method, body: c }), `http://127.0.0.1:${API}`, SERVICIO, { clave: process.env.OPENROUTER_API_KEY, modelo: process.env.OPENROUTER_MODEL, url: process.env.OPENROUTER_URL }).then(async x => fin(x.status, await x.json()))
         if (url.pathname === '/functions/v1/chat') return charlar(new Request(url, { method: q.method, headers: { authorization: q.headers.authorization || '' }, body: c }), `http://127.0.0.1:${API}`, { clave: process.env.OPENROUTER_API_KEY, modelo: process.env.OPENROUTER_MODEL, url: process.env.OPENROUTER_URL }).then(async x => fin(x.status, await x.json()))
         if (url.pathname.startsWith('/auth/v1/admin/users')) { if (sub(q) !== SERVICIO) return fin(401, {}); const x = admin(q.method, url.pathname.split('/')[5], cuerpo); return fin(x.s, x.d) }
@@ -125,6 +129,6 @@ export function servir() {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const parar = iniciar()
-  servir().on('listening', () => console.log(`Demo lista en http://127.0.0.1:${API}. Usuarios admin|ecom|ialab|fonplata|inscripto@demo.local`))
+  servir().on('listening', () => setInterval(() => { for (const l of JSON.parse(psql(`select coalesce(json_agg(distinct lote),'[]') from app.avisos where tomado is null`))) fetch(`http://127.0.0.1:${API}/functions/v1/avisos`, { method: 'POST', body: JSON.stringify({ lote: l }) }).then(async r => console.log('avisos', await r.text())) }, 1500) && console.log(`Demo lista en http://127.0.0.1:${API}. Usuarios admin|ecom|ialab|fonplata|inscripto@demo.local`))
   for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => { parar(); process.exit() })
 }

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Copy, KeyRound, Plus } from 'lucide-react'
+import { EstaApp } from '../Avisos'
 import { ROLES, fechaHora, hacer, mensajeError, rpc, sb, tabla, useDatos, usuarios, type Fila, type Perfil, type Rol } from '../base'
 import { Campo, Clave, Cargando, Falla, Formulario, Modal, Panel, Titulo, Vacio } from '../ui'
 
@@ -64,5 +65,5 @@ export function ClaveNueva({ listo }: { listo: () => void }) {
 }
 export function Cuenta({ yo }: { yo: Perfil }) {
   const [ok, setOk] = useState(false)
-  return <><Titulo t="Mi cuenta">{yo.usuario ?? yo.email}, {ROLES[yo.rol]}</Titulo><Panel t="Contraseña"><ClaveNueva listo={() => setOk(true)} />{ok && <p role="status">La contraseña quedó guardada.</p>}</Panel></>
+  return <><Titulo t="Mi cuenta">{yo.usuario ?? yo.email}, {ROLES[yo.rol]}</Titulo><Panel t="Contraseña" foco="clave"><ClaveNueva listo={() => setOk(true)} />{ok && <p role="status">La contraseña quedó guardada.</p>}</Panel><EstaApp yo={yo} /></>
 }

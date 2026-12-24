@@ -1,6 +1,7 @@
 // Comprueba en Postgres real que cada rol vea y haga solo lo que le corresponde.
 import http from 'node:http'
-import { iniciar, servir, usuario, como, psql } from './servidor-demo.mjs'
+import { avisos, iniciar, servir, usuario, como, psql } from './servidor-demo.mjs'
+import { b64, cifrar, de64 } from '../supabase/functions/avisos/empuje.ts'
 const parar = iniciar(); let fallas = 0, total = 0
 const ver = (n, ok, extra = '') => { total++; if (!ok) fallas++; console.log(`${ok ? 'ok   ' : 'FALLA'} ${n}${ok ? '' : ' ' + JSON.stringify(extra)}`) }
 try {
@@ -203,6 +204,78 @@ try {
   igual('nadie escribe redacciones ni versiones a mano', [hace('admin', `insert into public.informe_redacciones(informe_id,autor,alcance,cuerpo,modelo) values('${iR}','${u.admin}','completo','x','x')`), hace('ecom', 'delete from public.informe_versiones')], ['42501', '42501'])
   psql(`insert into public.informe_redacciones(informe_id,autor,alcance,cuerpo,modelo) select '${iR}','${u.ecom}','seccion','x','x' from generate_series(1,40)`); igual('redactor: respeta el límite diario', (await red('ecom', { accion: 'redactar', informe: inf('Int ZZ').id })).s, 429)
   psql("delete from public.informes where titulo in ('Red ZZ','Int ZZ','IA ZZ'); delete from public.decisiones where titulo like 'SECRETO%'; delete from public.asuntos where titulo like 'SECRETO%'; delete from public.evidencias where titulo like 'SECRETO%'")
+  }
+  // Avisos push.
+  {
+    // Ejemplo oficial del RFC 8291, apéndice A: mismo mensaje, mismas claves, mismo resultado byte por byte.
+    const punto = de64('BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8')
+    const jwk = { kty: 'EC', crv: 'P-256', x: b64(punto.slice(1, 33)), y: b64(punto.slice(33)), ext: true }, C = { name: 'ECDH', namedCurve: 'P-256' }
+    const par = { publicKey: await crypto.subtle.importKey('jwk', jwk, C, true, []), privateKey: await crypto.subtle.importKey('jwk', { ...jwk, d: 'yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw' }, C, true, ['deriveBits']) }
+    igual('avisos: el cifrado coincide con el ejemplo del estándar', b64(await cifrar('When I grow up, I want to be a watermelon', 'BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4', 'BTBZMqHH6r4Tts7J_aSIgg', { par, sal: de64('DGv6ra1nlYgDCS1FRnbzlw') })),
+      'DGv6ra1nlYgDCS1FRnbzlwAAEABBBP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A_yl95bQpu6cVPTpK4Mqgkf1CXztLVBSt2Ks3oZwbuwXPXLWyouBWLVWGNWQexSgSxsj_Qulcy4a-fN')
+
+    const { publicKey, privateKey } = await crypto.subtle.generateKey(C, true, ['deriveBits']), p256 = b64(await crypto.subtle.exportKey('raw', publicKey)), secreto = b64(crypto.getRandomValues(new Uint8Array(16)))
+    const abrir = async c => { // Lo mismo que hace el navegador al recibirlo.
+      const suya = c.slice(21, 86), bits = async (k, salt, info, l) => new Uint8Array(await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt, info }, await crypto.subtle.importKey('raw', k, 'HKDF', false, ['deriveBits']), l * 8)), T = x => new TextEncoder().encode(x)
+      const comun = await crypto.subtle.deriveBits({ name: 'ECDH', public: await crypto.subtle.importKey('raw', suya, C, false, []) }, privateKey, 256)
+      const ikm = await bits(comun, de64(secreto), Buffer.concat([T('WebPush: info\0'), de64(p256), suya]), 32), k = await bits(ikm, c.slice(0, 16), T('Content-Encoding: aes128gcm\0'), 16), iv = await bits(ikm, c.slice(0, 16), T('Content-Encoding: nonce\0'), 12)
+      const t = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, await crypto.subtle.importKey('raw', k, 'AES-GCM', false, ['decrypt']), c.slice(86)))
+      return JSON.parse(new TextDecoder().decode(t.slice(0, t.lastIndexOf(2))))
+    }
+    const P = 'https://fcm.googleapis.com/fcm/send/', reg = (r, fin = r, punto = P + fin) => como(u[r], `select to_json(public.registrar_dispositivo('${punto}','${p256}','${secreto}','Prueba')::text)`)
+    const roles = ['admin', 'ecom', 'ialab', 'fonplata', 'inscripto']
+    igual('avisos: cada rol registra su dispositivo; sin acceso, no', [...roles.map(r => reg(r).ok), reg('ajeno').code], [true, true, true, true, true, '42501'])
+    igual('avisos: rechaza direcciones que no son de notificaciones', ['http://fcm.googleapis.com/x', 'https://fcm.googleapis.com@malo.com/x', 'https://fcm.googleapis.com.malo.com/x', 'https://127.0.0.1/x', 'https://malo.com/fcm.googleapis.com/'].map(x => reg('ecom', '', x).code), Array(5).fill('23514'))
+    igual('avisos: cada persona ve y borra solo sus dispositivos', [...roles.map(r => n(r, 'dispositivos')), hace('ialab', `delete from public.dispositivos where endpoint='${P}ecom'`)], [1, 1, 1, 1, 1, 0])
+    igual('avisos: no se escriben a mano ni se leen claves o avisos', [hace('ecom', `insert into public.dispositivos(usuario,endpoint,p256dh,auth) values ('${u.admin}','${P}z','${p256}','${secreto}')`), ...['app.avisos', 'app.avisos_servidor'].map(t => como(u.admin, `select count(*) from ${t}`).code), ...['claves_avisos()', `tomar_avisos('${u.admin}')`, "soltar_vencidos('[]')"].map(f => como(u.admin, `select to_json(public.${f}::text)`).code)], Array(6).fill('42501'))
+
+    const llegadas = []; let estado = () => 201
+    avisos.salir = async (url, o) => { const quien = url.split('/').pop(); llegadas.push({ quien, h: o.headers, a: await abrir(new Uint8Array(o.body)) }); return new Response(null, { status: estado(quien) }) }
+    const av = async d => { const r = await fetch('http://127.0.0.1:' + (process.env.DEMO_API || 54320) + '/functions/v1/avisos', { method: 'POST', body: JSON.stringify(d) }); return { s: r.status, d: await r.json() } }
+    const c1 = (await av({ accion: 'clave' })).d.publica, c2 = (await av({ accion: 'clave' })).d.publica
+    igual('avisos: genera las claves una sola vez y no muestra la privada', [c1.length, c1 === c2, Object.keys((await av({ accion: 'clave' })).d)], [87, true, ['publica']])
+    const lotes = () => real('select coalesce(json_agg(distinct lote),\'[]\') from app.avisos where tomado is null'), quienes = () => real("select coalesce(json_agg(split_part(p.email,'@',1) order by p.email),'[]') from app.avisos a join public.perfiles p on p.id=a.usuario where tomado is null").map(x => roles.includes(x) ? x : 'inscripto').sort()
+    /** Hace algo, dice a quién se avisa y comprueba que cada destinatario pueda leerlo. */
+    const seAvisa = async (nombre, r, sql, tabla, espera) => {
+      psql('update app.avisos set tomado=now()'); const x = como(u[r], `with x as (${sql} returning id) select json_agg(id) from x`); if (!x.ok) return ver('avisos: ' + nombre, false, x)
+      const q = quienes(); igual('avisos: ' + nombre, q, espera); igual(`avisos: ${nombre} (pueden leerlo)`, q.map(z => n(z, tabla, `id='${x.datos[0]}'`)), q.map(() => 1)); return x.datos[0]
+    }
+    const hilo = (r, canal) => como(u[r], `with x as (insert into public.hilos(asunto,canal) values ('Hilo ZZ','${canal}') returning id) select to_json(id) from x`).datos
+    for (const [r, canal, espera] of [['ecom', 'ecom', ['admin']], ['ecom', 'ialab', ['admin', 'ialab']], ['fonplata', 'fonplata', ['admin', 'ecom']], ['ialab', 'todos', ['admin', 'ecom', 'fonplata']], ['inscripto', 'consulta', ['admin', 'ecom', 'ialab']]])
+      await seAvisa(`mensaje de ${r} en «${canal}»`, r, `insert into public.mensajes(hilo_id,texto) values ('${hilo(r, canal)}','SECRETO ZZ')`, 'mensajes', espera)
+    const consulta = real("select to_json(id) from public.hilos where canal='consulta' and asunto='Hilo ZZ'")
+    await seAvisa('respuesta a una consulta', 'ialab', `insert into public.mensajes(hilo_id,texto) values ('${consulta}','SECRETO ZZ')`, 'mensajes', ['admin', 'ecom', 'inscripto'])
+    igual('avisos: nunca llevan el texto ni el nombre del inscripto', real(`select count(*) from app.avisos where titulo||cuerpo||destino ~ 'SECRETO|Hilo ZZ' or cuerpo like '%'||(select nombre from public.perfiles where id='${u.inscripto}')||'%'`), 0)
+    const inf = (r, a, b) => como(u[r], `with x as (insert into public.informes(titulo,tipo,para_ialab,para_fonplata) values ('Aviso ZZ','avance',${a},${b}) returning id) select to_json(id) from x`).datos
+    for (const [r, a, b, espera] of [['ecom', false, false, ['admin']], ['ecom', true, false, ['admin', 'ialab']], ['ecom', true, true, ['admin', 'fonplata', 'ialab']], ['ialab', false, false, ['admin', 'ecom']]])
+      await seAvisa(`informe de ${r}${a ? ' para IALAB' : ''}${b ? ' y FONPLATA' : ''}`, r, `update public.informes set estado='presentado' where id='${inf(r, a, b)}'`, 'informes', espera)
+    psql('update app.avisos set tomado=now()'); hace('fonplata', "insert into public.informe_acuses(informe_id,resultado,comentario) select id,'observado','SECRETO' from public.informes where titulo='Aviso ZZ' and para_fonplata"); igual('avisos: la respuesta a un informe llega a su autor', quienes(), ['ecom'])
+    psql('update app.avisos set tomado=now()'); inf('ecom', true, true); igual('avisos: un borrador no avisa', quienes(), [])
+    await seAvisa('novedad general', 'ecom', "insert into public.comunicados(titulo,cuerpo) values ('Aviso ZZ','x')", 'comunicados', ['inscripto'])
+    await seAvisa('novedad de su edición', 'ecom', "insert into public.comunicados(titulo,cuerpo,edicion_id) values ('Aviso ZZ','x','2026-resistencia')", 'comunicados', ['inscripto'])
+    psql("insert into public.ediciones(id,nombre,sede) values ('zz-aviso','ZZ','ZZ')"); await seAvisa('novedad de otra edición', 'ecom', "insert into public.comunicados(titulo,cuerpo,edicion_id) values ('Aviso ZZ','x','zz-aviso')", 'comunicados', [])
+    const ev = await seAvisa('respaldo nuevo', 'ialab', "insert into public.evidencias(objeto,objeto_id,titulo,enlace) select 'producto',min(id),'Aviso ZZ','https://x.test/a' from public.productos", 'evidencias', ['admin', 'ecom'])
+    psql('update app.avisos set tomado=now()'); como(u.ecom, `select to_json(public.revisar_evidencia('${ev}',false,'Falta firma')::text)`); igual('avisos: el resultado del respaldo llega a quien lo cargó', quienes(), ['ialab'])
+    psql("update app.avisos set tomado=now(); insert into public.alertas(clave,origen,nivel,titulo) values ('zz1','control','alta','A'),('zz2','control','alta','B'),('zz3','control','media','C')"); igual('avisos: varias alertas, un solo aviso, solo a ECOM', [quienes(), real("select json_agg(distinct titulo) from app.avisos where tomado is null")], [['admin', 'ecom'], ['Hay 2 alertas importantes']])
+    psql("update app.avisos set tomado=now(); insert into public.alertas(clave,origen,nivel,titulo) values ('zz4','control','media','C')"); igual('avisos: las alertas menores no avisan', quienes(), [])
+
+    const manda = async (r = 'ialab', canal = 'todos') => { psql('update app.avisos set tomado=now()'); llegadas.length = 0; hace(r, `insert into public.mensajes(hilo_id,texto) values ('${hilo(r, canal)}','SECRETO')`); return lotes()[0] }
+    let l = await manda(); const e1 = await av({ lote: l })
+    igual('avisos: los entrega cifrados y el navegador los puede leer', [e1.d.enviados, llegadas.map(x => x.quien).sort(), llegadas[0].a.titulo, /^mensajes\/[0-9a-f-]{36}$/.test(llegadas[0].a.destino)], [3, ['admin', 'ecom', 'fonplata'], 'Mensaje nuevo', true])
+    const [, jwt, k] = /^vapid t=([^,]+), k=(.+)$/.exec(llegadas[0].h.authorization), [h, c, f] = jwt.split('.'), dice = JSON.parse(Buffer.from(c, 'base64url'))
+    igual('avisos: la firma del servidor es válida', [await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, await crypto.subtle.importKey('raw', de64(k), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']), de64(f), new TextEncoder().encode(`${h}.${c}`)), dice.aud, dice.exp - Date.now() / 1000 < 86400, k === c1], [true, 'https://fcm.googleapis.com', true, true])
+    igual('avisos: el lote sirve una sola vez y no se adivina', [(await av({ lote: l })).s, (await av({ lote: u.admin })).s, (await av({ lote: "x' or 1=1" })).s, (await av({})).s, (await av(null)).s], [401, 401, 401, 401, 401])
+    l = await manda(); estado = q => q === 'admin' ? 410 : q === 'ecom' ? 503 : 201; const e2 = await av({ lote: l })
+    igual('avisos: olvida los dispositivos vencidos y reintenta las fallas', [e2.d, n('admin', 'dispositivos'), n('ecom', 'dispositivos'), llegadas.filter(x => x.quien === 'ecom').length], [{ enviados: 1, vencidos: 1, fallas: { 503: 1 } }, 0, 1, 2]); estado = () => 201
+    como(u.ecom, `select to_json(public.guardar_avisos('["mensajes"]')::text)`); await manda(); igual('avisos: respeta lo que cada uno silencia', quienes(), ['fonplata'])
+    igual('avisos: no se silencia lo que no existe ni se ven ajustes ajenos', [como(u.ecom, `select to_json(public.guardar_avisos('["zz"]')::text)`).code, n('ialab', 'avisos_ajustes')], ['23514', 0]); como(u.ecom, "select to_json(public.guardar_avisos('[]')::text)")
+    reg('fonplata', 'ecom'); igual('avisos: si entra otra persona, el dispositivo cambia de dueño', [n('ecom', 'dispositivos'), n('fonplata', 'dispositivos')], [0, 2])
+    for (let i = 0; i < 12; i++) reg('ecom', 'e' + i); igual('avisos: hasta diez dispositivos por persona', n('ecom', 'dispositivos'), 10)
+    psql('update app.avisos set tomado=now()'); for (let i = 0; i < 11; i++) como(u.ecom, 'select to_json(public.probar_avisos()::text)'); igual('avisos: la prueba llega solo a quien la pide y tiene límite', [quienes().length, new Set(quienes()).size], [10, 1])
+    psql(`update public.perfiles set activo=false where id='${u.fonplata}'`); igual('avisos: al suspender a alguien se sueltan sus dispositivos', real(`select count(*) from public.dispositivos where usuario='${u.fonplata}'`), 0); psql(`update public.perfiles set activo=true where id='${u.fonplata}'`)
+    reg('ialab'); psql(`update public.perfiles set clave_provisoria=true where id='${u.ialab}'`); igual('avisos: también al restablecer su contraseña', real(`select count(*) from public.dispositivos where usuario='${u.ialab}'`), 0); psql(`update public.perfiles set clave_provisoria=false where id='${u.ialab}'`)
+    reg('admin'); psql("update app.avisos_servidor set url='http://x'"); igual('avisos: si el envío falla, el mensaje se guarda igual', hace('ecom', `insert into public.mensajes(hilo_id,texto) values ('${hilo('ecom', 'ecom')}','x')`), 1); psql('update app.avisos_servidor set url=null')
+    psql("delete from public.hilos where asunto='Hilo ZZ'; delete from public.informes where titulo='Aviso ZZ'; delete from public.comunicados where titulo='Aviso ZZ'; delete from public.ediciones where id='zz-aviso'; delete from public.evidencias where titulo='Aviso ZZ'; delete from public.alertas where clave like 'zz_'; delete from public.dispositivos")
   }
   // Alertas automáticas.
   const abiertas = w => n('ecom', 'alertas', `resuelta is null and descartada is null and ${w}`), tarea = () => real('with x as (insert into app.tareas default values returning id) select to_json(id) from x'), diaria = async t => (await post('/functions/v1/alertas', { tarea: t }))

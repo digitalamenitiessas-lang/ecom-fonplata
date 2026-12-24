@@ -6,6 +6,8 @@ import { Barras, Cargando, Falla } from './ui'
 import Chat from './Chat'
 import { enfocar, useFoco } from './foco'
 import Bienvenida from './Bienvenida'
+import { renovar, salir, sinSesion } from './dispositivo'
+import { Invitar, VersionNueva } from './Avisos'
 import Guia from './Guia'
 import Ingreso from './paginas/Ingreso'
 import Tablero from './paginas/Tablero'
@@ -50,6 +52,7 @@ const PAGINAS: Record<string, Pag> = {
 export default function App() {
   const [s, setS] = useState<Session | null>()
   useEffect(() => { sb.auth.getSession().then(r => setS(r.data.session)); return sb.auth.onAuthStateChange((_, x) => setS(x)).data.subscription.unsubscribe }, [])
+  useEffect(() => { if (s === null) sinSesion() }, [s])
   if (s === undefined) return <Cargando />
   return s ? <Dentro key={s.user.id} id={s.user.id} /> : <Ingreso />
 }
@@ -59,12 +62,14 @@ function Dentro({ id }: { id: string }) {
   const [hash, setHash] = useState(location.hash.slice(1)); const [menu, setMenu] = useState(false)
   useEffect(() => { const f = () => { setHash(location.hash.slice(1)); setMenu(false); scrollTo(0, 0) }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, [])
   const alertas = useAlertas(!!datos?.[0]?.activo && !datos[0].clave_provisoria && E.includes(datos[0].rol))
+  const habilitado = !!datos?.[0]?.activo && !datos[0].clave_provisoria
+  useEffect(() => { if (habilitado) renovar(id) }, [habilitado, id])
   const focos = useFoco(), listo = !!datos; useEffect(() => enfocar(focos), [focos, listo])
   if (error) return <div className="centro"><Falla>{error}</Falla><button className="boton" onClick={() => location.reload()}>Reintentar</button></div>
   if (!datos) return <Cargando />
   const yo = datos[0] as Perfil | undefined
-  if (!yo?.activo) return <div className="centro tarjeta"><Barras /><h1>Su usuario no está habilitado</h1><p>Pida a la administración de ECOM que lo habilite.</p><button className="boton" onClick={() => sb.auth.signOut()}>Salir</button></div>
-  if (yo.clave_provisoria) return <div className="centro tarjeta"><Barras /><h1>Elija su contraseña</h1><p>La que usó para entrar es provisoria. Con una propia, solo usted podrá ingresar.</p><ClaveNueva listo={recargar} /><button className="enlace" onClick={() => sb.auth.signOut()}>Salir</button></div>
+  if (!yo?.activo) return <div className="centro tarjeta"><Barras /><h1>Su usuario no está habilitado</h1><p>Pida a la administración de ECOM que lo habilite.</p><button className="boton" onClick={salir}>Salir</button></div>
+  if (yo.clave_provisoria) return <div className="centro tarjeta"><Barras /><h1>Elija su contraseña</h1><p>La que usó para entrar es provisoria. Con una propia, solo usted podrá ingresar.</p><ClaveNueva listo={recargar} /><button className="enlace" onClick={salir}>Salir</button></div>
   const mias = Object.entries(PAGINAS).filter(([, p]) => p.roles.includes(yo.rol))
   const clave = hash.split('/')[0]; const actual = clave === 'cuenta' ? 'cuenta' : mias.some(([k]) => k === clave) ? clave : mias[0][0]
   const conChat = [...E, 'ialab'].includes(yo.rol)
@@ -74,11 +79,12 @@ function Dentro({ id }: { id: string }) {
     <aside className={menu ? 'abierto' : ''}>
       <div className="marca"><img src="/logos/ecom-blanco.png" alt="ECOM" /><span>Ecosistema IA Chaco<small>Gestión y seguimiento</small></span>{alertas.cantidad > 0 && <a className="icono campana" href="#alertas" aria-label={`Alertas abiertas: ${alertas.cantidad}`}><Bell size={20} /><b>{alertas.cantidad}</b></a>}<button className="icono menu" aria-label="Menú" aria-expanded={menu} onClick={() => setMenu(!menu)}><Menu /></button></div>
       <nav>{mias.map(([k, p], i) => <div key={k}>{p.g && p.g !== mias[i - 1]?.[1].g && <h3>{p.g}</h3>}<a href={'#' + k} aria-current={k === actual ? 'page' : undefined}><p.i size={18} />{p.t}{k === 'alertas' && alertas.cantidad > 0 && <b className="cuenta">{alertas.cantidad}</b>}</a></div>)}</nav>
-      <div className="pie"><a href="#cuenta"><b>{yo.nombre}</b><small>{ROLES[yo.rol]}</small></a><button className="icono" aria-label="Cerrar sesión" title="Cerrar sesión" onClick={() => sb.auth.signOut()}><LogOut size={18} /></button></div>
+      <div className="pie"><a href="#cuenta"><b>{yo.nombre}</b><small>{ROLES[yo.rol]}</small></a><button className="icono" aria-label="Cerrar sesión" title="Cerrar sesión" onClick={salir}><LogOut size={18} /></button></div>
     </aside>
-    <main id="contenido" data-seccion={actual} tabIndex={-1}><Bienvenida yo={yo} /><C yo={yo} cambio={alertas.recargar} />
+    <main id="contenido" data-seccion={actual} tabIndex={-1}><Bienvenida yo={yo} />{actual !== 'cuenta' && <Invitar yo={yo} />}<C yo={yo} cambio={alertas.recargar} />
       <footer className="socios"><span>Participan</span><img src="/logos/ecom-color.png" alt="ECOM" /><img src="/logos/fonplata.png" alt="FONPLATA, Banco de Desarrollo" /><img src="/logos/ialab.svg" alt="UBA IALAB" /></footer></main>
     {conChat && <Chat secciones={{ ...Object.fromEntries(mias.map(([k, p]) => [k, p.t])), cuenta: 'Mi cuenta', recorrido: 'Recorrido guiado' }} />}
+    <VersionNueva />
     <Guia yo={yo} seccion={actual} inicio={mias[0][0]} conChat={conChat} />
   </div>
 }

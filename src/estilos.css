@@ -142,3 +142,9 @@ td select{min-width:9.5rem}
 .mejorar>summary{cursor:pointer;font-weight:700;color:var(--tinta);min-height:32px}.mejorar>p{margin:.6rem 0 0}
 @media print{.hoja h2,.hoja h3{break-after:avoid}.hoja .prosa p,.hoja .prosa li{break-inside:avoid}.hoja section{break-inside:auto}.prosa{max-width:none}}
 .cifras small{white-space:nowrap}.cifras dd{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 .4rem}.cifras small{margin:0}
+.numerada{list-style:decimal;padding-left:1.4rem;display:grid;gap:.4rem;margin-top:.6rem}.numerada svg{vertical-align:-3px}
+[data-foco=aplicacion] .boton,[data-foco=avisos] .boton,[data-foco=avisos] .acciones{margin-top:.8rem}[data-foco=avisos] .acciones .boton{margin:0}[data-foco=avisos] .acciones{display:flex;flex-wrap:wrap;gap:.5rem 1.2rem;align-items:center}
+.tipos{display:grid;gap:.35rem;margin-top:1.4rem}.tipos .tilde{align-items:flex-start;min-height:44px;padding:.3rem 0}.tipos input{flex:none;width:20px;height:20px;margin:.1rem 0 0}.tipos small,.dispositivos small{display:block;font-weight:500;color:var(--tenue)}
+[data-foco=avisos] h3{font-size:1rem;margin-top:1.2rem}.dispositivos li{display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:.55rem 0;border-bottom:1px solid var(--linea);font-weight:600}
+.invitar>svg{flex:none;color:var(--fucsia-o);margin-top:.3rem}
+.version{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(1rem + env(safe-area-inset-bottom));z-index:40;display:flex;gap:1rem;align-items:center;background:var(--noche);color:#fff;border-radius:10px;padding:.7rem 1.1rem;box-shadow:0 6px 24px #00203a55;white-space:nowrap}.version .enlace{color:#fff;text-decoration:underline}@media print{.version{display:none}}

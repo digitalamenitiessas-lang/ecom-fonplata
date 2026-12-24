@@ -22,13 +22,13 @@ export const SECCIONES: Record<string, { t: string; texto: string; roles: RolGui
   usuarios: { t: 'Usuarios', texto: 'Acá se crean los accesos, se restablecen contraseñas y se suspenden usuarios.', roles: ['admin'] },
   registro: { t: 'Registro', texto: 'Muestra quién cambió qué y cuándo. Incluye los últimos 300 cambios.', roles: ['admin'] },
   curso: { t: 'Mi curso', texto: 'Muestra las fechas de los encuentros y su asistencia.', roles: ['inscripto'] },
-  cuenta: { t: 'Mi cuenta', texto: 'Acá cambia su contraseña.', roles: [...T, 'inscripto'] },
+  cuenta: { t: 'Mi cuenta', texto: 'Acá cambia su contraseña, instala la aplicación y activa los avisos en el celular o la computadora.', roles: [...T, 'inscripto'] },
 }
 
 /** `seccion: '*'` está en todas las pantallas y su selector se busca en toda la página. */
 export const PIEZAS: Pieza[] = [
   { id: 'menu', seccion: '*', t: 'Menú', texto: 'Desde acá se llega a todas las secciones. Solo aparecen las que corresponden a su rol.', en: 'aside nav, aside .menu' },
-  { id: 'cuenta', seccion: '*', t: 'Su cuenta', texto: 'Muestra su nombre y su rol. Al tocarlo puede cambiar la contraseña.', en: 'aside .pie a' },
+  { id: 'cuenta', seccion: '*', t: 'Su cuenta', texto: 'Muestra su nombre y su rol. Al tocarlo puede cambiar la contraseña y activar los avisos.', en: 'aside .pie a' },
   { id: 'salir', seccion: '*', t: 'Cerrar sesión', texto: 'Sale de la plataforma en este dispositivo. Úselo siempre en computadoras compartidas.', en: 'aside .pie button' },
   { id: 'saludo', seccion: '*', t: 'Saludo', texto: 'Al ingresar, cuenta lo que cambió desde su última visita en este dispositivo. Cada etiqueta lleva a la sección.', en: '#contenido .saludo' },
   { id: 'chat', seccion: '*', t: 'Chat de consultas', texto: 'Pregunte con sus palabras sobre el proyecto o sobre cómo usar la plataforma. La respuesta abre la pantalla que corresponde y resalta el dato. Admite 100 consultas por día.', roles: EI, en: '.chat-boton' },
@@ -108,7 +108,9 @@ export const PIEZAS: Pieza[] = [
   { id: 'registro-lista', seccion: 'registro', t: 'Registro de cambios', texto: 'Muestra momento, persona, acción y elemento modificado. No se puede editar.', en: '.titulo ~ .panel' },
 
   { id: 'curso-encuentros', seccion: 'curso', t: 'Encuentros y asistencia', texto: 'Muestra cada fecha y si figura presente. Debajo indica si alcanza la asistencia mínima, su nota y su certificado. Si algo no es correcto, avise desde Mensajes.', en: '.titulo ~ .panel' },
-  { id: 'cuenta-clave', seccion: 'cuenta', t: 'Cambiar la contraseña', texto: 'Escriba dos veces la contraseña nueva, de al menos 10 caracteres.', en: '.titulo ~ .panel' },
+  { id: 'cuenta-clave', seccion: 'cuenta', t: 'Cambiar la contraseña', texto: 'Escriba dos veces la contraseña nueva, de al menos 10 caracteres.', en: '[data-foco=clave]' },
+  { id: 'cuenta-aplicacion', seccion: 'cuenta', t: 'Instalar la aplicación', texto: 'La plataforma se instala como una aplicación, con su propio ícono. En iPhone y iPad es necesario para recibir avisos: en Safari, toque Compartir y «Agregar a inicio».', en: '[data-foco=aplicacion]' },
+  { id: 'cuenta-avisos', seccion: 'cuenta', t: 'Avisos', texto: 'Actívelos en cada dispositivo donde los quiera recibir. Llegan aunque la aplicación esté cerrada y no muestran el texto de los mensajes. También puede elegir de qué recibirlos y quitar un dispositivo perdido.', en: '[data-foco=avisos]' },
 ]
 
 /** Paradas del recorrido de primer ingreso, en orden. */

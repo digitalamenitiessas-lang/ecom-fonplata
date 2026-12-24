@@ -81,6 +81,25 @@ create extension if not exists pg_net; create extension if not exists pg_cron;
 select cron.schedule('alertas-diarias', '0 11 * * *', $$select app.tarea_diaria('https://<proyecto>.supabase.co/functions/v1/alertas')$$);
 ```
 
+## Aplicación instalable y avisos push
+
+La plataforma se instala como aplicación en Android, iPhone y computadoras (`public/manifest.webmanifest`, `public/sw.js`). Sin conexión abre igual, pero no muestra datos: nunca se guardan datos del proyecto en el dispositivo.
+
+Cada persona activa los avisos en Mi cuenta, en cada dispositivo. En iPhone y iPad hace falta instalar antes la aplicación.
+
+- **A quién se avisa** lo decide la base (`20261224070000_avisos.sql`) con las mismas reglas de lectura de cada rol. Avisa por mensajes, informes, novedades, respaldos y alertas importantes.
+- **Qué muestra:** quién escribió o el título del informe, la novedad o el respaldo. No incluye el texto de los mensajes ni el nombre de los inscriptos.
+- **Envío:** la función `avisos` cifra cada aviso para el navegador de destino. Se publica con `--no-verify-jwt`; la protege un número de lote de un solo uso.
+- **Bajas:** al salir, suspender un usuario o restablecer su contraseña, sus dispositivos dejan de recibir avisos.
+
+Al publicar, después de la migración y la función, hay que indicarle a la base la dirección de la función. Sin ese dato no se envía nada:
+
+```sql
+update app.avisos_servidor set url = 'https://<proyecto>.supabase.co/functions/v1/avisos';
+```
+
+Las claves se generan solas la primera vez y la privada queda en la base. Si se reemplazan, cada dispositivo se vuelve a registrar cuando su dueño abre la aplicación.
+
 ## Chat de consultas
 
 La función `chat` responde preguntas desde el botón flotante, para ECOM e IALAB. Usa la misma clave de OpenRouter y lee con los permisos de quien pregunta. No recibe la nómina, los mensajes ni los usuarios. Cada respuesta abre la pantalla que corresponde y resalta los elementos: la IA propone el destino (`plan/actividad:1.1`), la función descarta lo que no existe y la interfaz lo busca por `data-foco`. Para que un elemento nuevo se pueda señalar, agregarlo en `PANTALLAS` y en la consigna de `chat/atender.ts`, con el mismo `data-foco` en la pantalla. Si hay un texto sin guardar, el chat ofrece el enlace en lugar de cambiar de pantalla. Admite 100 consultas diarias por persona y no guarda el contenido.
