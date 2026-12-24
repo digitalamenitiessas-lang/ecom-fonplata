@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { BarChart3, Bell, BookOpen, ClipboardList, Sparkles, FileText, Landmark, LayoutDashboard, ListChecks, LogOut, Megaphone, Menu, MessagesSquare, ScrollText, UserCog, Users } from 'lucide-react'
+import { BarChart3, Bell, BookOpen, ClipboardList, FileCheck2, FlaskConical, Gavel, Sparkles, FileText, Landmark, LayoutDashboard, ListChecks, LogOut, Megaphone, Menu, MessagesSquare, ScrollText, UserCog, Users } from 'lucide-react'
 import { ROLES, sb, tabla, useDatos, type Perfil, type Rol } from './base'
 import { Barras, Cargando, Falla } from './ui'
 import Chat from './Chat'
@@ -11,6 +11,9 @@ import Ingreso from './paginas/Ingreso'
 import Tablero from './paginas/Tablero'
 import Plan from './paginas/Plan'
 import Presupuesto from './paginas/Presupuesto'
+import Evidencias from './paginas/Evidencias'
+import Pilotos from './paginas/Pilotos'
+import Decisiones from './paginas/Decisiones'
 import Asuntos from './paginas/Asuntos'
 import Formacion from './paginas/Formacion'
 import Datos from './paginas/Datos'
@@ -33,6 +36,9 @@ const PAGINAS: Record<string, Pag> = {
   asistente: { t: 'Asistente', i: Sparkles, C: Asistente, roles: [...E, 'ialab'], g: 'Proyecto' },
   plan: { t: 'Plan de trabajo', i: BarChart3, C: Plan, roles: T, g: 'Proyecto' },
   presupuesto: { t: 'Presupuesto', i: Landmark, C: Presupuesto, roles: T, g: 'Proyecto' },
+  evidencias: { t: 'Evidencias', i: FileCheck2, C: Evidencias, roles: T, g: 'Proyecto' },
+  pilotos: { t: 'Pilotos', i: FlaskConical, C: Pilotos, roles: T, g: 'Proyecto' },
+  decisiones: { t: 'Decisiones', i: Gavel, C: Decisiones, roles: T, g: 'Proyecto' },
   formacion: { t: 'Formación', i: Users, C: Formacion, roles: T, g: 'Proyecto' },
   informes: { t: 'Informes', i: FileText, C: Informes, roles: T, g: 'Comunicación' },
   mensajes: { t: 'Mensajes', i: MessagesSquare, C: Mensajes, roles: [...T, 'inscripto'], g: 'Comunicación' },
@@ -66,7 +72,7 @@ function Dentro({ id }: { id: string }) {
   return <div className="marco">
     <a className="saltar" href="#contenido" onClick={e => { e.preventDefault(); document.getElementById('contenido')?.focus() }}>Ir al contenido</a>
     <aside className={menu ? 'abierto' : ''}>
-      <div className="marca"><img src="/logos/ecom-blanco.png" alt="ECOM" /><span>Ecosistema IA Chaco</span>{alertas.cantidad > 0 && <a className="icono campana" href="#alertas" aria-label={`Alertas abiertas: ${alertas.cantidad}`}><Bell size={20} /><b>{alertas.cantidad}</b></a>}<button className="icono menu" aria-label="Menú" aria-expanded={menu} onClick={() => setMenu(!menu)}><Menu /></button></div>
+      <div className="marca"><img src="/logos/ecom-blanco.png" alt="ECOM" /><span>Ecosistema IA Chaco<small>Gestión y seguimiento</small></span>{alertas.cantidad > 0 && <a className="icono campana" href="#alertas" aria-label={`Alertas abiertas: ${alertas.cantidad}`}><Bell size={20} /><b>{alertas.cantidad}</b></a>}<button className="icono menu" aria-label="Menú" aria-expanded={menu} onClick={() => setMenu(!menu)}><Menu /></button></div>
       <nav>{mias.map(([k, p], i) => <div key={k}>{p.g && p.g !== mias[i - 1]?.[1].g && <h3>{p.g}</h3>}<a href={'#' + k} aria-current={k === actual ? 'page' : undefined}><p.i size={18} />{p.t}{k === 'alertas' && alertas.cantidad > 0 && <b className="cuenta">{alertas.cantidad}</b>}</a></div>)}</nav>
       <div className="pie"><a href="#cuenta"><b>{yo.nombre}</b><small>{ROLES[yo.rol]}</small></a><button className="icono" aria-label="Cerrar sesión" title="Cerrar sesión" onClick={() => sb.auth.signOut()}><LogOut size={18} /></button></div>
     </aside>

@@ -24,13 +24,13 @@ export function iniciar() {
   const pg = spawn(`${bin}/postgres`, ['-D', datos, '-p', String(PG), '-c', 'listen_addresses=127.0.0.1', '-c', 'unix_socket_directories='], { stdio: 'ignore' })
   for (let i = 0; ; i++) { try { psql('select 1'); break } catch (e) { if (i > 50) throw e; Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100) } }
   psql(`create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls; create schema auth; grant usage on schema auth, public to anon, authenticated;
-    create table auth.users(id uuid primary key default gen_random_uuid(), email text unique, email_confirmed_at timestamptz, encrypted_password text not null default 'demo-local');
+    create table auth.users(id uuid primary key default gen_random_uuid(), email text unique, email_confirmed_at timestamptz, encrypted_password text not null default 'demo-local', last_sign_in_at timestamptz);
     create table auth.sessions(id uuid primary key default gen_random_uuid(), user_id uuid);
     grant usage on schema auth, public to service_role;
     create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;`)
   for (const carpeta of ['migrations', 'privado']) {
     const d = path.join(raiz, 'supabase', carpeta)
-    const orden = ['proyecto.sql', 'internos.sql', 'datos.sql', 'personas.sql']
+    const orden = ['proyecto.sql', 'internos.sql', 'datos.sql', 'personas.sql', 'evidencias.sql']
     const lista = carpeta === 'migrations' ? fs.readdirSync(d).sort() : orden.filter(f => fs.existsSync(path.join(d, f)))
     for (const f of lista) if (f.endsWith('.sql')) psql(fs.readFileSync(path.join(d, f), 'utf8'))
   }

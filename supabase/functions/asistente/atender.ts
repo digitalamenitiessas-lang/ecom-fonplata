@@ -46,7 +46,7 @@ export async function atender(q: Request, base: string, servicio: string, ia: { 
     if (pregunta.length > 1000) throw new Error4('La pregunta es demasiado larga.')
     if (await pedir('/rest/v1/rpc/usos_asistente', {}) >= LIMITE) throw new Error4(`Llegó al límite de ${LIMITE} consultas por día.`, 429)
 
-    const nombres = ['proyecto', 'componentes', 'actividades', 'metas', 'rubros', 'desembolsos', 'riesgos', 'asuntos', 'datos']
+    const nombres = ['proyecto', 'componentes', 'actividades', 'metas', 'rubros', 'desembolsos', 'riesgos', 'asuntos', 'datos', 'requisitos', 'componentes_banco']
     const partes = await Promise.all([...nombres.map(n => pedir(`/rest/v1/${n}?select=*`)), pedir('/rest/v1/rpc/resumen_ediciones', {}), pedir('/rest/v1/informes?select=*&tipo=eq.respuesta')])
     const contexto = Object.fromEntries([...nombres, 'formacion', 'borradores_de_respuesta'].map((n, i) => [n, partes[i]]))
     contexto.borradores_de_respuesta = contexto.borradores_de_respuesta.map((i: any) => ({ titulo: i.titulo, estado: i.estado, cuerpo: i.cuerpo }))

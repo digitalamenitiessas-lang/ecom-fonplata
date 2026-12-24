@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Copy, KeyRound, Plus } from 'lucide-react'
-import { ROLES, fechaHora, hacer, mensajeError, sb, tabla, useDatos, usuarios, type Fila, type Perfil, type Rol } from '../base'
+import { ROLES, fechaHora, hacer, mensajeError, rpc, sb, tabla, useDatos, usuarios, type Fila, type Perfil, type Rol } from '../base'
 import { Campo, Clave, Cargando, Falla, Formulario, Modal, Panel, Titulo, Vacio } from '../ui'
 
 const DA: Record<Rol, string> = { admin: 'Todo, incluidos usuarios y registro.', ecom: 'Edita el proyecto y ve los datos de los inscriptos.', ialab: 'Lee el proyecto, ve la nómina sin DNI ni contacto y prepara informes para ECOM.', fonplata: 'Ve avance, presupuesto, resúmenes e informes presentados, sin datos personales.', inscripto: 'Ve solo su asistencia, las novedades y sus consultas.' }
@@ -9,14 +9,15 @@ type Datos = { nombre: string; usuario: string; clave: string }
 
 export function Usuarios({ yo }: { yo: Perfil }) {
   const { datos, error, recargar } = useDatos(() => tabla('perfiles', 'nombre') as Promise<Perfil[]>)
+  const { datos: ingresos } = useDatos(() => rpc('ultimos_ingresos') as Promise<Record<string, string>>)
   const [nuevo, setNuevo] = useState(false); const [entrega, setEntrega] = useState<Datos>(); const [reset, setReset] = useState<Perfil>(); const [busca, setBusca] = useState(''); const [falla, setFalla] = useState('')
   if (error) return <Falla>{error}</Falla>
   if (!datos) return <Cargando />
   const cambiar = (id: string, v: object) => hacer(sb.from('perfiles').update(v).eq('id', id)).then(() => { setFalla(''); recargar() }, x => setFalla(mensajeError(x)))
   const ver = datos.filter(p => llano(`${p.nombre} ${p.usuario ?? p.email} ${ROLES[p.rol]}`).includes(llano(busca.trim())))
-  return <><Titulo t="Usuarios" acciones={<button className="boton" onClick={() => setNuevo(true)}><Plus size={17} />Crear usuario</button>}>Solo entra quien tiene un usuario activo.</Titulo>{falla && <Falla>{falla}</Falla>}
+  return <><Titulo t="Usuarios" acciones={<button className="boton" onClick={() => setNuevo(true)}><Plus size={17} />Crear usuario</button>}>Solo entra quien tiene un usuario activo. El último ingreso muestra quiénes la usan.</Titulo>{falla && <Falla>{falla}</Falla>}
     <Panel><Campo t="Buscar"><input type="search" value={busca} onChange={x => setBusca(x.target.value)} /></Campo>
-      {ver.length ? <div className="desliza"><table className="tarjetas"><thead><tr><th>Persona</th><th>Rol</th><th>Acceso</th><th>Contraseña</th></tr></thead><tbody>{ver.map(p => <tr key={p.id}><td><b>{p.nombre}</b><small>{p.usuario ?? p.email}</small></td>
+      {ver.length ? <div className="desliza"><table className="tarjetas"><thead><tr><th>Persona</th><th>Rol</th><th>Acceso</th><th>Contraseña</th></tr></thead><tbody>{ver.map(p => <tr key={p.id}><td><b>{p.nombre}</b><small>{p.usuario ?? p.email}</small>{ingresos && <small>{ingresos[p.id] ? `Último ingreso: ${fechaHora(ingresos[p.id])}` : 'Todavía no ingresó'}</small>}</td>
         <td>{p.rol === 'inscripto' ? ROLES.inscripto : <select aria-label={`Rol de ${p.nombre}`} value={p.rol} disabled={p.id === yo.id} onChange={x => cambiar(p.id, { rol: x.target.value })}>{Object.entries(ROLES).filter(([k]) => k !== 'inscripto').map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>}</td>
         <td><label className="tilde"><input type="checkbox" checked={p.activo} disabled={p.id === yo.id} onChange={x => cambiar(p.id, { activo: x.target.checked })} />Activo</label></td>
         <td>{p.id === yo.id ? <a className="enlace" href="#cuenta">Mi cuenta</a> : <button className="enlace" onClick={() => setReset(p)}><KeyRound size={15} /> Restablecer</button>}{p.clave_provisoria && <small>Provisoria, sin cambiar</small>}</td></tr>)}</tbody></table></div> : <Vacio titulo="No hay usuarios con ese dato" />}</Panel>
@@ -56,7 +57,7 @@ export function Registro() {
   const { datos, error } = useDatos(async () => { const { data, error } = await sb.from('auditoria').select('*').order('id', { ascending: false }).limit(300); if (error) throw error; return data })
   if (error) return <Falla>{error}</Falla>
   if (!datos) return <Cargando />
-  return <><Titulo t="Registro">Últimos 300 cambios hechos en la plataforma.</Titulo><Panel>{datos.length ? <div className="desliza"><table><thead><tr><th>Momento</th><th>Persona</th><th>Acción</th><th>Registro</th></tr></thead><tbody>{datos.map(a => <tr key={a.id}><td>{fechaHora(a.momento)}</td><td>{a.usuario}</td><td>{ACC[a.accion]} en {a.tabla.replace('_', ' ')}</td><td><small>{a.registro}</small></td></tr>)}</tbody></table></div> : <Vacio titulo="Todavía no hay cambios registrados" />}</Panel></>
+  return <><Titulo t="Registro">Últimos 300 cambios hechos en la plataforma.</Titulo><Panel>{datos.length ? <div className="desliza"><table><thead><tr><th>Momento</th><th>Persona</th><th>Acción</th><th>Registro</th></tr></thead><tbody>{datos.map(a => <tr key={a.id}><td>{fechaHora(a.momento)}</td><td>{a.usuario}</td><td>{ACC[a.accion]} en {a.tabla.replaceAll('_', ' ')}</td><td><small>{a.registro}</small></td></tr>)}</tbody></table></div> : <Vacio titulo="Todavía no hay cambios registrados" />}</Panel></>
 }
 export function ClaveNueva({ listo }: { listo: () => void }) {
   return <Formulario limpiar boton="Guardar contraseña" enviar={async d => { if (d.a !== d.b) throw new Error('Las contraseñas no coinciden.'); await hacer(sb.auth.updateUser({ password: d.a })); listo() }}><Clave t="Contraseña nueva" ayuda="Al menos 10 caracteres." name="a" minLength={10} autoComplete="new-password" required /><Clave t="Repetir contraseña" name="b" autoComplete="new-password" required /></Formulario>

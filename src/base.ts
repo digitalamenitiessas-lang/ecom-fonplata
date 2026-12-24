@@ -56,4 +56,4 @@ export async function hacer(p: PromiseLike<{ data?: any; error: any }>) { const 
 /** Dato confiable solo si lo tiene la mayoría de las personas. */
 export const conDato = (l: { n: string; c: number }[], total: number) => { const c = l.filter(x => x.n !== 'Sin dato'); return c.reduce((a, x) => a + x.c, 0) * 2 >= total ? c : [] }
 
-export type Edicion = { id: string; nombre: string; sede: string; estado: string; sesiones: string[]; umbral: number; nota: string | null; personas: number; verificar: number; cumplen: number; por_cantidad: Record<string, number>; por_sesion: Record<string, number>; municipios: { n: string; c: number }[]; entidades: { n: string; c: number }[] }
+export type Edicion = { id: string; nombre: string; sede: string; estado: string; sesiones: string[]; umbral: number; nota: string | null; programa: 'antecedente' | 'cooperacion' | 'referentes'; nota_minima: number | null; certificados: number; sin_municipio: number; personas: number; verificar: number; cumplen: number; por_cantidad: Record<string, number>; por_sesion: Record<string, number>; municipios: { n: string; c: number }[]; entidades: { n: string; c: number }[] }

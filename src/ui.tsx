@@ -20,6 +20,8 @@ const E: Record<string, [string, string, any]> = {
   previsto: ['Previsto', 'gris', CircleDashed], solicitado: ['Solicitado', 'ambar', Clock], recibido: ['Recibido', 'verde', Check], observado: ['Con observaciones', 'ambar', AlertTriangle],
   formulacion: ['En formulación', 'ambar', Clock], ejecucion: ['En ejecución', 'azul', Clock],
   borrador: ['Borrador', 'gris', CircleDashed], presentado: ['Presentado', 'verde', Check], convocatoria: ['En convocatoria', 'azul', Clock], finalizada: ['Finalizada', 'verde', Check],
+  seleccion: ['En selección', 'gris', CircleDashed], linea_base: ['Línea de base', 'azul', Clock], implementacion: ['Con IA en marcha', 'azul', Clock], evaluada: ['Evaluada', 'verde', Check],
+  propuesta: ['Propuesta', 'ambar', Clock], aprobada: ['Aprobada', 'verde', Check], rechazada: ['Rechazada', 'rojo', X],
   sin_evaluar: ['Sin evaluar', 'gris', CircleDashed], bajo: ['Bajo', 'verde', Check], medio: ['Medio', 'ambar', AlertTriangle], alto: ['Alto', 'rojo', AlertTriangle],
 }
 export const nombreEstado = (e: string) => E[e]?.[0] ?? e

@@ -33,11 +33,25 @@ Con Supabase: copiar `.env.example` a `.env.local` y completar la URL y la clave
 
 ## Datos privados
 
-`supabase/privado` contiene datos personales y documentación interna. Está excluido del repositorio y se carga aparte, después de las migraciones, en este orden: `proyecto.sql`, `internos.sql`, `personas.sql`, `acceso.sql`. La demo y los controles también los necesitan.
+`supabase/privado` contiene datos personales y documentación interna. Está excluido del repositorio y se carga aparte, después de las migraciones, en este orden: `proyecto.sql`, `internos.sql`, `personas.sql`, `evidencias.sql`, `acceso.sql`. La demo y los controles también los necesitan.
 
 ## Asistente de IA
 
 La función `asistente` consulta un modelo por OpenRouter con los datos que puede ver quien pregunta, sin la nómina. Necesita el secreto `OPENROUTER_API_KEY` en Supabase (Edge Functions, Secrets). `OPENROUTER_MODEL` es opcional. Las preguntas que completa ECOM se cargan con `supabase/privado/datos.sql`, después de `internos.sql`.
+
+## Evidencias y cálculo de avances
+
+Ningún avance cuenta sin un respaldo aprobado por una persona distinta de quien lo cargó. Lo exige la base, no la interfaz.
+
+- **Metas y presupuesto ejecutado** no se escriben: los calcula `app.recalcular`. `metas.fuente` indica de dónde sale cada valor (certificados, referentes, municipios, productos, pilotos o respaldos).
+- **Productos**: no pasan a «Aprobado» sin un respaldo aprobado. Si se le quita la aprobación, vuelven a revisión.
+- **Desembolsos**: un tramo no pasa a «Solicitado» si le faltan requisitos.
+- **Certificados**: `certificar` los emite a quienes cumplen asistencia y nota. Solo suman las ediciones marcadas como parte de la cooperación.
+- **Municipios**: se comparan con el catálogo `municipios`, para que un mismo municipio escrito de dos formas no cuente dos veces.
+- **Pilotos**: la mejora exige muestra completa, 15% menos de tiempo neto y no perder calidad ni trazabilidad. Una experiencia evaluada queda cerrada.
+- **Decisiones**: una vez tomadas, con su acta, no se modifican.
+
+Los respaldos son enlaces `https://` a la carpeta compartida: la plataforma no guarda archivos.
 
 ## Recorrido y ayuda
 
