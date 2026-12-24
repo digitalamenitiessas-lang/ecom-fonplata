@@ -277,6 +277,46 @@ try {
     reg('admin'); psql("update app.avisos_servidor set url='http://x'"); igual('avisos: si el envío falla, el mensaje se guarda igual', hace('ecom', `insert into public.mensajes(hilo_id,texto) values ('${hilo('ecom', 'ecom')}','x')`), 1); psql('update app.avisos_servidor set url=null')
     psql("delete from public.hilos where asunto='Hilo ZZ'; delete from public.informes where titulo='Aviso ZZ'; delete from public.comunicados where titulo='Aviso ZZ'; delete from public.ediciones where id='zz-aviso'; delete from public.evidencias where titulo='Aviso ZZ'; delete from public.alertas where clave like 'zz_'; delete from public.dispositivos")
   }
+  // Conversaciones entre personas y acciones.
+  {
+    const roles = ['admin', 'ecom', 'ialab', 'fonplata', 'inscripto', 'ajeno'], j = x => JSON.stringify(x), f = (r, q) => como(u[r], `select to_json(public.${q})`), v = (r, q) => f(r, q + '::text')
+    for (const r of roles.slice(0, 5)) v(r, `registrar_dispositivo('https://fcm.googleapis.com/fcm/send/${r}','${'A'.repeat(87)}','${'A'.repeat(22)}')`)
+    const avisados = () => { const x = real("select coalesce(json_agg(json_build_array(p.id,a.titulo) order by a.titulo,p.id),'[]') from app.avisos a join public.perfiles p on p.id=a.usuario where tomado is null").map(([i, t]) => [roles.find(r => u[r] === i), t]).sort(); psql('update app.avisos set tomado=now()'); return x }
+    avisados()
+    igual('cadena: directorio sin inscriptos y solo para el equipo', [f('fonplata', 'directorio()').datos.some(x => x.rol === 'inscripto'), Object.keys(f('ecom', 'directorio()').datos[0]).sort(), f('inscripto', 'directorio()').code, f('ajeno', 'directorio()').code], [false, ['id', 'nombre', 'rol'], '42501', '42501'])
+    const c = f('ecom', `nueva_cadena('Cadena ZZ','${j([u.ialab])}','SECRETO')`).datos
+    igual('cadena: la leen solo sus participantes, ni siquiera la administración', roles.map(r => n(r, 'hilos', `id='${c}'`)), [0, 1, 1, 0, 0, 0])
+    igual('cadena: tampoco sus mensajes ni participantes', [roles.map(r => n(r, 'mensajes', `hilo_id='${c}'`)), roles.map(r => n(r, 'hilo_participantes', `hilo_id='${c}'`))], [[0, 1, 1, 0, 0, 0], [0, 2, 2, 0, 0, 0]])
+    igual('cadena: avisa solo a la otra persona', avisados(), [['ialab', 'Mensaje nuevo']])
+    igual('cadena: un ajeno no escribe, no la cierra ni se suma', [hace('admin', `insert into public.mensajes(hilo_id,texto) values ('${c}','x')`), hace('admin', `update public.hilos set cerrado=true where id='${c}'`), v('admin', `sumar_personas('${c}','${j([u.fonplata])}')`).code, hace('admin', `insert into public.hilo_participantes(hilo_id,usuario) values ('${c}','${u.admin}')`), f('admin', `lectores_hilo('${c}')`).code, v('admin', `ver_hilo('${c}')`).code], ['42501', 0, '42501', '42501', '42501', '42501'])
+    igual('cadena: no se crea sin destinatarios válidos ni por un inscripto', [f('ecom', "nueva_cadena('x','[]','x')").ok, f('ecom', `nueva_cadena('x','${j([u.inscripto])}','x')`).ok, f('ecom', `nueva_cadena('x','${j([u.ecom])}','x')`).ok, f('inscripto', `nueva_cadena('x','${j([u.ecom])}','x')`).code, hace('ecom', "insert into public.hilos(asunto,canal) values ('x','personas')")], [false, false, false, '42501', '42501'])
+    igual('cadena: si falla, no queda a medias', real("select count(*) from public.hilos where asunto='x' and canal='personas'"), 0)
+
+    const pedir = (r, resp, plazo = 'null', h = c) => f(r, `pedir_accion('${h}','Tarea SECRETA','${u[resp]}',${plazo})`)
+    const a1 = pedir('ecom', 'ialab', 'current_date+1').datos
+    igual('acción: la recibe quien queda a cargo', [avisados(), f('ialab', 'mi_bandeja()').datos.acciones.map(x => x.id), f('ecom', 'mi_bandeja()').datos.acciones], [[['ialab', 'Le pidieron una acción']], [a1], []])
+    igual('acción: solo a participantes, con plazo futuro y desde adentro', [pedir('ecom', 'fonplata').ok, pedir('ecom', 'ialab', 'current_date-2').ok, pedir('admin', 'ialab').code, pedir('fonplata', 'ialab').code, pedir('inscripto', 'ialab').code], [false, false, '42501', '42501', '42501'])
+    igual('acción: no la lee ni la marca un ajeno, y no se edita a mano', [n('admin', 'hilo_acciones'), v('admin', `marcar_accion('${a1}',true)`).code, hace('ialab', "update public.hilo_acciones set hecha=now()"), hace('ecom', `insert into public.hilo_acciones(hilo_id,texto,responsable,responsable_nombre) values ('${c}','x','${u.ialab}','x')`)], [0, '42501', '42501', '42501'])
+    psql('select app.recordar_acciones()'); igual('acción: recuerda el plazo cercano', avisados(), [['ialab', 'Una acción vence mañana']])
+    v('ialab', `marcar_accion('${a1}',true,'Listo')`); igual('acción: al cumplirla avisa a quien la pidió', [avisados(), real(`select json_build_array(hecha is not null,resultado) from public.hilo_acciones where id='${a1}'`), f('ialab', 'mi_bandeja()').datos.acciones], [[['ecom', 'Acción cumplida']], [true, 'Listo'], []])
+    v('ialab', `marcar_accion('${a1}',true,'Otra')`); igual('acción: marcarla dos veces no cambia nada', [avisados(), real(`select to_json(resultado) from public.hilo_acciones where id='${a1}'`)], [[], 'Listo'])
+    v('ecom', `marcar_accion('${a1}',false)`); igual('acción: quien la pidió puede reabrirla', avisados(), [['ialab', 'Reabrieron una acción']])
+    psql(`update public.hilo_acciones set vence=current_date-5 where id='${a1}'; select app.recordar_acciones()`); igual('acción: no insiste todos los días', avisados(), [])
+    pedir('ecom', 'ecom'); igual('acción: pedírsela a uno mismo no avisa', avisados(), [])
+
+    igual('sin leer: aparece y se va al abrirla', [f('ialab', 'mi_bandeja()').datos.sin_leer.includes(c), v('ialab', `ver_hilo('${c}')`).ok, f('ialab', 'mi_bandeja()').datos.sin_leer.includes(c), f('ecom', 'mi_bandeja()').datos.sin_leer.includes(c), f('admin', 'mi_bandeja()').datos.sin_leer.includes(c)], [true, true, false, false, false])
+    v('ialab', `sumar_personas('${c}','${j([u.fonplata])}')`); igual('cadena: quien se suma lee todo y queda escrito', [n('fonplata', 'mensajes', `hilo_id='${c}'`), n('fonplata', 'mensajes', `hilo_id='${c}' and texto like 'Sumó a la conversación a %'`), v('ialab', `sumar_personas('${c}','${j([u.fonplata])}')`).ok], [2, 1, false]); avisados()
+    igual('acción: ya se le puede pedir', pedir('ecom', 'fonplata').ok, true); avisados()
+    igual('cadena: la cierra solo quien la inició', [hace('ialab', `update public.hilos set cerrado=true where id='${c}'`), hace('ecom', `update public.hilos set cerrado=true where id='${c}'`)], [0, 1])
+    igual('cadena: cerrada no admite mensajes, personas ni acciones', [hace('ialab', `insert into public.mensajes(hilo_id,texto) values ('${c}','x')`), pedir('ecom', 'ialab').ok, v('ecom', `sumar_personas('${c}','${j([u.admin])}')`).ok], ['42501', false, false])
+
+    const cons = como(u.inscripto, "with x as (insert into public.hilos(asunto,canal) values ('Cadena ZZ','consulta') returning id) select to_json(id) from x").datos; hace('inscripto', `insert into public.mensajes(hilo_id,texto) values ('${cons}','x')`); avisados()
+    igual('acción: en una consulta, el inscripto no la ve ni la recibe', [pedir('ialab', 'ecom', 'null', cons).ok, pedir('ialab', 'inscripto', 'null', cons).ok, avisados(), n('inscripto', 'hilo_acciones'), f('inscripto', `lectores_hilo('${cons}')`).code, f('inscripto', 'mi_bandeja()').ok], [true, false, [['ecom', 'Le pidieron una acción']], 0, '42501', true])
+    const distinto = real("select coalesce(json_agg(id),'[]') from public.hilos").filter(h => { const l = real(`select to_json(app.lectores('${h}'))`); return roles.some(r => (n(r, 'hilos', `id='${h}'`) === 1) !== l.includes(u[r])) })
+    igual('avisos: los destinatarios coinciden con quienes pueden leer cada conversación', distinto, [])
+    psql(`update public.perfiles set activo=false where id='${u.ialab}'`); igual('cadena: al suspender a alguien deja de leer', n('ialab', 'hilos'), 0); psql(`update public.perfiles set activo=true where id='${u.ialab}'`)
+    psql("delete from public.hilos where asunto='Cadena ZZ'; delete from public.dispositivos; delete from app.avisos")
+  }
   // Alertas automáticas.
   const abiertas = w => n('ecom', 'alertas', `resuelta is null and descartada is null and ${w}`), tarea = () => real('with x as (insert into app.tareas default values returning id) select to_json(id) from x'), diaria = async t => (await post('/functions/v1/alertas', { tarea: t }))
   igual('alertas: solo ECOM las actualiza', ['ialab', 'fonplata', 'inscripto', 'ajeno'].map(r => como(u[r], 'select public.actualizar_alertas()').code), Array(4).fill('42501'))

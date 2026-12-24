@@ -7,6 +7,7 @@ import { activar, admite, desactivar, esIOS, instalada, instalar, useAvisos, use
 const E: Rol[] = ['admin', 'ecom'], EI: Rol[] = [...E, 'ialab'], T: Rol[] = [...EI, 'fonplata']
 const TIPOS: { k: string; t: string; d: string; roles: Rol[] }[] = [
   { k: 'mensajes', t: 'Mensajes', d: 'Mensajes nuevos en sus conversaciones.', roles: [...T, 'inscripto'] },
+  { k: 'acciones', t: 'Acciones', d: 'Lo que le piden, sus plazos y lo que otros cumplen.', roles: T },
   { k: 'novedades', t: 'Novedades', d: 'Avisos del equipo organizador.', roles: ['inscripto'] },
   { k: 'informes', t: 'Informes', d: 'Informes presentados y respuestas a los suyos.', roles: T },
   { k: 'respaldos', t: 'Respaldos', d: 'Respaldos para revisar y el resultado de los suyos.', roles: EI },

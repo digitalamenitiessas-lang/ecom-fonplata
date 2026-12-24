@@ -81,6 +81,14 @@ create extension if not exists pg_net; create extension if not exists pg_cron;
 select cron.schedule('alertas-diarias', '0 11 * * *', $$select app.tarea_diaria('https://<proyecto>.supabase.co/functions/v1/alertas')$$);
 ```
 
+## Conversaciones y acciones
+
+En Mensajes se escribe a personas elegidas o a instituciones completas (`20261224080000_cadenas.sql`).
+
+- **Entre personas:** la leen solo sus participantes. Tampoco la ve la administración si no participa. Quien se suma lee toda la cadena, y queda escrito quién lo sumó. La cierra quien la inició.
+- **Acciones:** dentro de una conversación se le pide algo a un participante, con plazo opcional. La marca como hecha quien la tiene a cargo o quien la pidió. Los inscriptos no ven ni reciben acciones.
+- **Recordatorios:** la tarea diaria avisa el día anterior al plazo, el mismo día y una vez al vencer.
+
 ## Aplicación instalable y avisos push
 
 La plataforma se instala como aplicación en Android, iPhone y computadoras (`public/manifest.webmanifest`, `public/sw.js`). Sin conexión abre igual, pero no muestra datos: nunca se guardan datos del proyecto en el dispositivo.

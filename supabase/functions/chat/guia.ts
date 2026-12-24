@@ -17,7 +17,7 @@ export const SECCIONES: Record<string, { t: string; texto: string; roles: RolGui
   decisiones: { t: 'Decisiones', texto: 'Registro del comité de dirección, con sus actas, responsables y plazos.', roles: T },
   formacion: { t: 'Formación', texto: 'Muestra los cursos, la cantidad de participantes, la asistencia y su origen.', roles: T },
   informes: { t: 'Informes', texto: 'Acá se preparan, se presentan y se leen los informes. Se pueden imprimir o guardar en PDF.', roles: T },
-  mensajes: { t: 'Mensajes', texto: 'Conversaciones entre las instituciones y consultas de los inscriptos.', roles: [...T, 'inscripto'] },
+  mensajes: { t: 'Mensajes', texto: 'Conversaciones entre personas o instituciones, con acciones asignadas y sus plazos, y consultas de los inscriptos.', roles: [...T, 'inscripto'] },
   novedades: { t: 'Novedades', texto: 'Avisos que el equipo organizador publica para los inscriptos.', roles: [...EI, 'inscripto'] },
   usuarios: { t: 'Usuarios', texto: 'Acá se crean los accesos, se restablecen contraseñas y se suspenden usuarios.', roles: ['admin'] },
   registro: { t: 'Registro', texto: 'Muestra quién cambió qué y cuándo. Incluye los últimos 300 cambios.', roles: ['admin'] },
@@ -96,8 +96,10 @@ export const PIEZAS: Pieza[] = [
   { id: 'informes-acciones', seccion: 'informes', t: 'Acciones del informe', texto: 'Permite imprimir o guardar en PDF. En un borrador también se actualizan los datos, se recuperan versiones y se presenta. Una vez presentado no se modifica.', en: '.barra .acciones' },
   { id: 'informes-recepcion', seccion: 'informes', t: 'Recepción', texto: 'Quien recibe el informe acusa recibo, lo aprueba o escribe observaciones.', en: '.hoja ~ .panel' },
 
-  { id: 'mensajes-nuevo', seccion: 'mensajes', t: 'Escribir un mensaje', texto: 'Inicia una conversación nueva. Entre instituciones, primero se elige quiénes participan. Las consultas de los inscriptos llegan a ECOM e IALAB.', en: '.titulo .acciones .boton' },
-  { id: 'mensajes-lista', seccion: 'mensajes', t: 'Conversaciones', texto: 'Las más recientes aparecen primero. Cada una indica quiénes pueden leerla.', en: '.correo' },
+  { id: 'mensajes-nuevo', seccion: 'mensajes', t: 'Escribir un mensaje', texto: 'Inicia una conversación nueva con las personas que elija o con instituciones completas. Las consultas de los inscriptos llegan a ECOM e IALAB.', en: '.titulo .acciones .boton' },
+  { id: 'mensajes-lista', seccion: 'mensajes', t: 'Conversaciones', texto: 'Las más recientes aparecen primero, y un punto marca las que no leyó. Una conversación entre personas la leen solo sus participantes.', en: '.correo' },
+  { id: 'mensajes-pendientes', seccion: 'mensajes', t: 'Mis acciones pendientes', texto: 'Reúne lo que le pidieron en todas las conversaciones, ordenado por plazo. Toque una para abrirla.', roles: T, en: '[data-foco=acciones]' },
+  { id: 'mensajes-accion', seccion: 'mensajes', t: 'Pedir una acción', texto: 'Dentro de una conversación, asigna una tarea a una persona con un plazo. Recibe un aviso, y otro cuando se acerca la fecha. La marca como hecha quien la tiene a cargo o quien la pidió.', roles: T, en: '.correo .mas' },
   { id: 'mensajes-filtros', seccion: 'mensajes', t: 'Filtro por destinatarios', texto: 'Muestra solo las conversaciones con esos participantes.', en: '.filtros' },
 
   { id: 'novedades-publicar', seccion: 'novedades', t: 'Publicar novedad', texto: 'Publica un aviso para todos los inscriptos o para los de una edición. No envía correos.', roles: E, en: '.titulo .acciones .boton' },
