@@ -50,7 +50,8 @@ export function Columnas({ datos, resaltar }: { datos: { n: string; c: number; d
 export function Modal({ t, cerrar, children, ancho }: { t: string; cerrar: () => void; children: ReactNode; ancho?: boolean }) {
   const r = useRef<HTMLDialogElement>(null)
   useEffect(() => { r.current?.showModal() }, [])
-  return <dialog ref={r} className={ancho ? 'ancho' : ''} aria-label={t} onCancel={e => { e.preventDefault(); cerrar() }}><div className="panel-t"><h2>{t}</h2><button className="icono" aria-label="Cerrar" onClick={cerrar}><X size={20} /></button></div>{children}</dialog>
+  // Cancelar el selector de archivos, o una ventana abierta encima, también avisa acá: esos no cierran esta.
+  return <dialog ref={r} className={ancho ? 'ancho' : ''} aria-label={t} onCancel={e => { if (e.target !== e.currentTarget) return; e.preventDefault(); cerrar() }}><div className="panel-t"><h2>{t}</h2><button type="button" className="icono" aria-label="Cerrar" onClick={cerrar}><X size={20} /></button></div>{children}</dialog>
 }
 /** Formulario con envío, espera y error resueltos. */
 export function Formulario({ enviar, boton, children, limpiar, espera = 'Un momento', className = '' }: { espera?: string; enviar: (d: Record<string, string>) => Promise<unknown>; boton: string; children: ReactNode; limpiar?: boolean; className?: string }) {

@@ -54,6 +54,7 @@ Ningún avance cuenta sin un respaldo aprobado por una persona distinta de quien
 Los respaldos y las actas se cargan como archivo (PDF, JPG, PNG, WebP, Word o Excel, hasta 20 MB) o como enlace `https://` (`20261224100000_archivos.sql`, `src/Archivo.tsx`).
 
 - Los archivos están en el depósito privado `respaldos` de Supabase Storage. Cada uno se lee con los permisos de su respaldo o decisión, mediante una dirección que vence a los 5 minutos.
+- **Escanear** (`src/Escaner.tsx`, `src/digitalizar.ts`): recorta la hoja, quita sombras, lee el texto en español y arma un PDF en el que se puede buscar. Todo ocurre en el navegador, con Tesseract: el documento no pasa por ningún servicio de IA. `vite.config.ts` copia el lector a `assets/ocr`. El servidor web tiene que permitir `'wasm-unsafe-eval'` en `script-src`.
 - Un archivo subido no se reemplaza. Uno en uso no se borra.
 - La copia de la base no incluye los archivos: hay que copiar el depósito aparte.
 

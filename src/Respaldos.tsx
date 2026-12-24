@@ -41,7 +41,7 @@ export function Respaldos({ objeto, id, t, lista, yo, cerrar, cambio }: { objeto
       await conDocumento(d, doc => hacer(sb.from('evidencias').insert({ objeto, objeto_id: id, titulo: d.titulo.trim(), ...doc, detalle: d.detalle.trim(), fecha: d.fecha, valor }))); cambio()
     }}><Campo t="Qué documento es"><input name="titulo" maxLength={200} placeholder={objeto === 'rubro' ? 'Factura, recibo u orden de pago' : 'Acta, informe, resolución o reporte'} required /></Campo>
       <Documento t={objeto === 'rubro' ? 'Comprobante' : 'Documento'} obligatorio />
-      <div className="par"><Campo t="Fecha del documento"><input name="fecha" type="date" defaultValue={hoy()} max={hoy()} required /></Campo>{cantidad && <Campo t={objeto === 'rubro' ? 'Monto en dólares' : 'Cantidad que suma'}><input name="valor" inputMode="decimal" required /></Campo>}</div>
+      <div className="par"><Campo t="Fecha del documento"><input name="fecha" type="date" defaultValue={hoy()} max={hoy()} required /></Campo>{cantidad && <Campo t={objeto === 'rubro' ? 'Monto en dólares' : 'Cantidad que suma'}><input name="valor" inputMode="decimal" data-dolares={objeto === 'rubro' ? 1 : undefined} required /></Campo>}</div>
       <Campo t="Detalle" ayuda="Opcional. FONPLATA lo lee cuando se aprueba. No escriba datos personales."><textarea name="detalle" rows={2} maxLength={3000} /></Campo></Formulario></>}</Modal>
 }
 /** Botón con la cantidad de respaldos aprobados y en revisión. */
