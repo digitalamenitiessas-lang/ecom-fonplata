@@ -164,6 +164,46 @@ try {
   igual('nadie escribe revisiones a mano', hace('ecom', `insert into public.revisiones(autor,resultado,modelo) values('${u.ecom}','{}','x')`), '42501')
   contenido = 'cortado'; igual('asistente: una respuesta cortada no se guarda', [(await as('ecom')).s, n('ecom', 'revisiones')], [502, 1])
   psql(`insert into public.revisiones(autor,resultado,modelo) select '${u.ecom}','{}','x' from generate_series(1,29)`); igual('asistente: respeta el límite diario', (await as('ecom')).s, 429)
+  {
+  // Redacción de informes, con una IA simulada que responde según lo que se le pide.
+  const { reunir } = await import('../supabase/functions/redactor/hechos.ts'), { cifras, controlar } = await import('../supabase/functions/redactor/texto.ts')
+  igual('cifras: formatos argentinos, porcentajes y letras', cifras('US$ 1.250,5 (0,8%) de 150.000; dos tramos, 15 por ciento').map(x => x.v), ['1250.5', '0.8%', '150000', '15%', '2'])
+  const H = [{ id: 'a', tema: 't', texto: 'Van 12 de 40 (30%)' }, { id: 'b', tema: 't', texto: 'Saldo: 7' }], sinDe = (p, f) => controlar(p, H, f ? [{ p, f }] : [])[0].sin
+  igual('control: exige la fuente citada, no cualquiera', [sinDe('Van 12 de 40, el 30%.', ['a']), sinDe('Quedan 7.', ['a']), sinDe('Quedan 7.'), sinDe('Van 12, el 31%.', ['a']), sinDe('Son 30.', ['a'])], [[], ['7'], [], ['31%'], ['30']])
+  psql(`insert into public.informes(titulo,tipo,para_fonplata,autor,autor_nombre) values ('Red ZZ','avance',true,'${u.ecom}','E'),('Int ZZ','avance',false,'${u.ecom}','E'); insert into public.informes(titulo,tipo,para_ialab,autor,autor_nombre) values ('IA ZZ','avance',false,'${u.ialab}','I');
+    insert into public.decisiones(tipo,titulo,visible_fonplata,estado,acta) values('alcance','SECRETO decisión',false,'aprobada','https://x.org/a'); insert into public.asuntos(tipo,titulo,detalle) values('dato','SECRETO asunto','x');
+    insert into public.evidencias(objeto,objeto_id,titulo,enlace,autor,estado) values('producto',203,'SECRETO respaldo','https://x.org/a','${u.ecom}','en_revision')`)
+  const inf = t => real(`select to_json(i) from public.informes i where titulo='${t}'`), red = async (r, c) => post('/functions/v1/redactor', c, r ? await entrar(`${r}@demo.local`) : undefined), iR = inf('Red ZZ').id
+  const lee = async r => { const tk = await entrar(`${r}@demo.local`); return async (ruta, c) => (await fetch('http://127.0.0.1:' + process.env.DEMO_API + ruta, { method: c ? 'POST' : 'GET', headers: { authorization: 'Bearer ' + tk, 'content-type': 'application/json' }, body: c && JSON.stringify(c) })).json() }
+  const hE = await reunir(await lee('ecom'), inf('Red ZZ'), 'fonplata'), hF = await reunir(await lee('fonplata'), inf('Red ZZ'), 'fonplata'), hI = await reunir(await lee('ecom'), inf('Int ZZ'), 'ecom')
+  igual('informe para FONPLATA: ECOM redacta exactamente con lo que FONPLATA puede ver', [hE.length > 60, JSON.stringify(hE) === JSON.stringify(hF)], [true, true])
+  igual('informe interno: incluye lo interno; el de FONPLATA no', [JSON.stringify(hI).match(/SECRETO/g)?.length, JSON.stringify(hE).includes('SECRETO')], [2, false])
+  igual('informe para IALAB: lo mismo que IALAB puede ver', JSON.stringify(await reunir(await lee('ecom'), inf('IA ZZ'), 'ialab')) === JSON.stringify(await reunir(await lee('ialab'), inf('IA ZZ'), 'ialab')), true)
+  igual('informe: ningún dato personal de la nómina llega a la IA', sensibles.filter(x => JSON.stringify(hI).includes(x)).length, 0)
+  const sec = (texto, fuentes) => JSON.stringify({ secciones: [{ titulo: 'Resumen', parrafos: [{ texto, fuentes }] }], faltan: [{ pregunta: '¿Por qué?', para: 'x' }], cambios: ['Se corrigió una cifra'] })
+  delete process.env.OPENROUTER_API_KEY; igual('redactor: sin clave lo informa, pero controla igual', [(await red('ecom', { accion: 'redactar', informe: iR })).s, (await red('ecom', { accion: 'controlar', informe: iR, cuerpo: '## A\n\nHay 987654.' })).d.control[0].sin], [503, ['987654']]); process.env.OPENROUTER_API_KEY = 'clave-de-prueba'
+  igual('redactor: cerrado sin sesión, a FONPLATA, inscriptos y ajenos', [(await red(null, { accion: 'redactar', informe: iR })).s, ...(await Promise.all(['fonplata', 'inscripto', 'ajeno'].map(r => red(r, { accion: 'redactar', informe: iR })))).map(x => x.s)], [401, 403, 403, 403])
+  igual('redactor: IALAB no accede a un borrador de ECOM ni ECOM al de IALAB', [(await red('ialab', { accion: 'redactar', informe: iR })).s, (await red('ecom', { accion: 'redactar', informe: inf('IA ZZ').id })).s], [404, 404])
+  contenido = sec('Se certificaron 999 personas.', ['meta:1', 'inventada']); const b1 = await red('ecom', { accion: 'redactar', informe: iR, extension: 'completo', notas: 'La demora fue por feriados.' })
+  igual('redactor: marca la cifra inventada y descarta fuentes inexistentes', [b1.s, b1.d.control[0].sin, b1.d.control[0].fuentes.map(f => f.id), b1.d.revisada], [200, ['999'], ['meta:1'], false])
+  igual('redactor: el aporte llega a la IA y no se manda nada interno', [recibido.includes('La demora fue por feriados.'), recibido.includes('SECRETO'), JSON.parse(recibido).provider.data_collection, JSON.parse(recibido).model], [true, false, 'deny', 'anthropic/claude-opus-5.6'])
+  contenido = sec('Se certificaron 0 personas de 800.', ['meta:1']); const b2 = await red('ecom', { accion: 'revisar', informe: iR, redaccion: b1.d.id })
+  igual('redactor: la revisión recibe el problema y lo corrige', [recibido.includes('cifras que no están en sus fuentes: 999'), b2.d.control[0].sin, b2.d.revisada, b2.d.cambios.length], [true, [], true, 1])
+  igual('redactor: no se revisa dos veces', (await red('ecom', { accion: 'revisar', informe: iR, redaccion: b1.d.id })).s, 404)
+  hace('ecom', `update public.informes set cuerpo='${b2.d.cuerpo}' where id='${iR}'`); hace('ecom', `update public.informes set cuerpo='## Otro' where id='${iR}'`)
+  igual('versiones: se guarda el texto reemplazado', [n('ecom', 'informe_versiones', `informe_id='${iR}'`), real(`select to_json(cuerpo) from public.informe_versiones where informe_id='${iR}'`)], [1, b2.d.cuerpo])
+  contenido = JSON.stringify({ parrafos: [{ texto: 'Se sumaron 45 personas.', fuentes: [] }], aviso: '' }); const s1 = await red('ecom', { accion: 'seccion', informe: iR, titulo: 'Resumen', texto: 'x', pedido: 'Más breve' })
+  igual('sección: ante una cifra sin fuente reintenta y, si persiste, la marca', [s1.s, recibido.includes('Su versión anterior tenía cifras'), s1.d.control[0].sin], [200, true, ['45']])
+  contenido = 'cortado'; igual('redactor: una respuesta cortada no se guarda', [(await red('ecom', { accion: 'redactar', informe: iR })).s, n('ecom', 'informe_redacciones')], [502, 2])
+  hace('ecom', `update public.informes set estado='presentado' where id='${iR}'`)
+  igual('presentado: FONPLATA lo lee, pero no el material de trabajo', [n('fonplata', 'informes', `id='${iR}'`), n('fonplata', 'informe_redacciones'), n('fonplata', 'informe_versiones'), n('ialab', 'informe_redacciones')], [1, 0, 0, 0])
+  igual('presentado: ya no se redacta', (await red('ecom', { accion: 'redactar', informe: iR })).s, 404)
+  psql(`insert into public.informe_redacciones(informe_id,autor,alcance,cuerpo,modelo) values('${inf('IA ZZ').id}','${u.ialab}','completo','x','x')`); hace('ialab', `update public.informes set estado='presentado' where titulo='IA ZZ'`)
+  igual('ECOM no ve los borradores de trabajo de IALAB', [n('ecom', 'informes', "titulo='IA ZZ'"), n('ecom', 'informe_redacciones', `informe_id='${inf('IA ZZ').id}'`), n('ialab', 'informe_redacciones')], [1, 0, 1])
+  igual('nadie escribe redacciones ni versiones a mano', [hace('admin', `insert into public.informe_redacciones(informe_id,autor,alcance,cuerpo,modelo) values('${iR}','${u.admin}','completo','x','x')`), hace('ecom', 'delete from public.informe_versiones')], ['42501', '42501'])
+  psql(`insert into public.informe_redacciones(informe_id,autor,alcance,cuerpo,modelo) select '${iR}','${u.ecom}','seccion','x','x' from generate_series(1,40)`); igual('redactor: respeta el límite diario', (await red('ecom', { accion: 'redactar', informe: inf('Int ZZ').id })).s, 429)
+  psql("delete from public.informes where titulo in ('Red ZZ','Int ZZ','IA ZZ'); delete from public.decisiones where titulo like 'SECRETO%'; delete from public.asuntos where titulo like 'SECRETO%'; delete from public.evidencias where titulo like 'SECRETO%'")
+  }
   // Alertas automáticas.
   const abiertas = w => n('ecom', 'alertas', `resuelta is null and descartada is null and ${w}`), tarea = () => real('with x as (insert into app.tareas default values returning id) select to_json(id) from x'), diaria = async t => (await post('/functions/v1/alertas', { tarea: t }))
   igual('alertas: solo ECOM las actualiza', ['ialab', 'fonplata', 'inscripto', 'ajeno'].map(r => como(u[r], 'select public.actualizar_alertas()').code), Array(4).fill('42501'))

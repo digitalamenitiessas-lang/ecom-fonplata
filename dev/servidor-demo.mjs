@@ -9,6 +9,7 @@ import path from 'node:path'
 import { atender } from '../supabase/functions/usuarios/atender.ts'
 import { atender as charlar } from '../supabase/functions/chat/atender.ts'
 import { atender as alertar } from '../supabase/functions/alertas/atender.ts'
+import { atender as redactar } from '../supabase/functions/redactor/atender.ts'
 import { atender as asistir } from '../supabase/functions/asistente/atender.ts'
 
 const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -102,6 +103,7 @@ export function servir() {
         }
         if (url.pathname === '/functions/v1/usuarios') return atender(new Request(url, { method: q.method, headers: { authorization: q.headers.authorization || '' }, body: c }), `http://127.0.0.1:${API}`, SERVICIO).then(async x => fin(x.status, await x.json()))
         if (url.pathname === '/functions/v1/asistente') return asistir(new Request(url, { method: q.method, headers: { authorization: q.headers.authorization || '' }, body: c }), `http://127.0.0.1:${API}`, SERVICIO, { clave: process.env.OPENROUTER_API_KEY, modelo: process.env.OPENROUTER_MODEL, url: process.env.OPENROUTER_URL }).then(async x => fin(x.status, await x.json()))
+        if (url.pathname === '/functions/v1/redactor') return redactar(new Request(url, { method: q.method, headers: { authorization: q.headers.authorization || '' }, body: c }), `http://127.0.0.1:${API}`, SERVICIO, { clave: process.env.OPENROUTER_API_KEY, modelo: process.env.OPENROUTER_MODEL_INFORMES, url: process.env.OPENROUTER_URL }).then(async x => fin(x.status, await x.json()))
         if (url.pathname === '/functions/v1/alertas') return alertar(new Request(url, { method: q.method, body: c }), `http://127.0.0.1:${API}`, SERVICIO, { clave: process.env.OPENROUTER_API_KEY, modelo: process.env.OPENROUTER_MODEL, url: process.env.OPENROUTER_URL }).then(async x => fin(x.status, await x.json()))
         if (url.pathname === '/functions/v1/chat') return charlar(new Request(url, { method: q.method, headers: { authorization: q.headers.authorization || '' }, body: c }), `http://127.0.0.1:${API}`, { clave: process.env.OPENROUTER_API_KEY, modelo: process.env.OPENROUTER_MODEL, url: process.env.OPENROUTER_URL }).then(async x => fin(x.status, await x.json()))
         if (url.pathname.startsWith('/auth/v1/admin/users')) { if (sub(q) !== SERVICIO) return fin(401, {}); const x = admin(q.method, url.pathname.split('/')[5], cuerpo); return fin(x.s, x.d) }

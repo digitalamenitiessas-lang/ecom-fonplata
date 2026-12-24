@@ -16,7 +16,7 @@ export async function usuarios(cuerpo: Fila): Promise<{ usuario?: string; clave:
 }
 export const gestiona = (r: Rol) => r === 'admin' || r === 'ecom'
 
-export const dinero = (n: number) => 'US$ ' + Number(n).toLocaleString('es-AR')
+export const dinero = (n: number | string) => 'US$\u00a0' + Number(n).toLocaleString('es-AR', { minimumFractionDigits: Number(n) % 1 ? 2 : 0, maximumFractionDigits: 2 })
 export const num = (n: number) => Number(n).toLocaleString('es-AR')
 export const fecha = (s?: string | null) => s ? new Date(s.length === 10 ? s + 'T12:00' : s).toLocaleDateString('es-AR', { day: 'numeric', month: 'short', year: 'numeric' }) : ''
 export const fechaHora = (s: string) => new Date(s).toLocaleString('es-AR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })

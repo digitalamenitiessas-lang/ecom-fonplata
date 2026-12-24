@@ -90,9 +90,10 @@ export const PIEZAS: Pieza[] = [
   { id: 'formacion-nomina', seccion: 'formacion', t: 'Nómina', texto: 'Busque y filtre personas, vea su asistencia y descargue la lista en una planilla.', edita: 'Toque los cuadros para marcar presente o ausente. «Cargar planilla» suma muchas personas o notas a la vez, y «Certificar» emite los certificados de quienes cumplen los requisitos.', roles: EI, en: '[data-foco^="nomina:"]' },
   { id: 'formacion-nueva', seccion: 'formacion', t: 'Nueva edición', texto: 'Crea un curso con su sede y su año. Después se cargan las fechas y las personas.', roles: E, en: '.titulo .acciones .boton' },
 
-  { id: 'informes-nuevo', seccion: 'informes', t: 'Nuevo informe', texto: 'Crea un borrador con los datos vigentes ya cargados. Solo falta completar el texto.', roles: EI, en: '.titulo .acciones .boton' },
+  { id: 'informes-nuevo', seccion: 'informes', t: 'Nuevo informe', texto: 'Crea un borrador con los datos vigentes. Después la IA lo redacta, lo revisa y controla sus cifras.', roles: EI, en: '.titulo .acciones .boton' },
   { id: 'informes-lista', seccion: 'informes', t: 'Lista de informes', texto: 'Toque un informe para leerlo, imprimirlo o guardarlo en PDF. En los presentados se puede acusar recibo, aprobar u observar.', en: '.titulo + .panel' },
-  { id: 'informes-acciones', seccion: 'informes', t: 'Acciones del informe', texto: 'Permite imprimir o guardar en PDF. En un borrador propio también se guarda, se actualizan los datos y se presenta. Una vez presentado no se modifica.', en: '.barra .acciones' },
+  { id: 'informes-redaccion', seccion: 'informes', t: 'Redacción con IA', texto: 'Escribe el informe con los datos de la plataforma. Cada párrafo muestra sus fuentes y se marcan las cifras sin respaldo. En cada sección puede editar o pedir un cambio.', roles: EI, en: '[data-foco=redaccion],[data-foco=control]' },
+  { id: 'informes-acciones', seccion: 'informes', t: 'Acciones del informe', texto: 'Permite imprimir o guardar en PDF. En un borrador también se actualizan los datos, se recuperan versiones y se presenta. Una vez presentado no se modifica.', en: '.barra .acciones' },
   { id: 'informes-recepcion', seccion: 'informes', t: 'Recepción', texto: 'Quien recibe el informe acusa recibo, lo aprueba o escribe observaciones.', en: '.hoja ~ .panel' },
 
   { id: 'mensajes-nuevo', seccion: 'mensajes', t: 'Escribir un mensaje', texto: 'Inicia una conversación nueva. Entre instituciones, primero se elige quiénes participan. Las consultas de los inscriptos llegan a ECOM e IALAB.', en: '.titulo .acciones .boton' },

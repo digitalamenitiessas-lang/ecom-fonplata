@@ -53,6 +53,16 @@ Ningún avance cuenta sin un respaldo aprobado por una persona distinta de quien
 
 Los respaldos son enlaces `https://` a la carpeta compartida: la plataforma no guarda archivos.
 
+## Redacción de informes con IA
+
+La función `redactor` escribe los informes. Usa `OPENROUTER_API_KEY` y, si se define, `OPENROUTER_MODEL_INFORMES` (por defecto, `anthropic/claude-opus-5.6`).
+
+1. **Datos** (`hechos.ts`): reúne lo que puede ver el destinatario del informe, con las cuentas ya hechas. En un informe para FONPLATA no entra nada interno, aunque lo escriba ECOM. Nunca entra la nómina.
+2. **Redacción y revisión** (`atender.ts`): una consulta escribe y otra corrige. Cada párrafo declara sus fuentes.
+3. **Control** (`texto.ts`), sin IA: compara cada cifra con los datos vigentes. En los párrafos de la IA exige que esté en la fuente citada; en los corregidos a mano, que exista en los datos. No juzga el sentido de la frase: el informe lo tiene que leer una persona.
+
+Los textos propuestos (`informe_redacciones`) y las versiones (`informe_versiones`) los ve solo quien trabaja en el informe. Límite: 40 textos por persona cada 24 horas.
+
 ## Recorrido y ayuda
 
 En el primer ingreso de cada dispositivo aparece un recorrido guiado según el rol. El botón «?» marca en cada pantalla lo que se puede explicar y permite repetir el recorrido, que también se abre con `#recorrido`. Los textos están en un solo archivo, `supabase/functions/chat/guia.ts`, que usan el recorrido, el botón y el chat. Al agregar una pantalla o un botón, sumarlo ahí y volver a publicar el sitio y la función `chat`.
