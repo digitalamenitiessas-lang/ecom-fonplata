@@ -25,6 +25,7 @@ import Informes from './paginas/Informes'
 import Mensajes, { useBandeja } from './paginas/Mensajes'
 import Novedades from './paginas/Novedades'
 import MiCurso from './paginas/MiCurso'
+import Publica, { esPublica } from './paginas/Publica'
 import { ClaveNueva, Cuenta, Registro, Usuarios } from './paginas/Administracion'
 
 type Pag = { t: string; i: any; C: (p: { yo: Perfil; cambio?: () => void }) => any; roles: Rol[]; g: string }
@@ -50,10 +51,12 @@ const PAGINAS: Record<string, Pag> = {
 }
 
 export default function App() {
-  const [s, setS] = useState<Session | null>()
+  const [s, setS] = useState<Session | null>(), [h, setH] = useState(location.hash.slice(1))
+  useEffect(() => { const f = () => setH(location.hash.slice(1)); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, [])
   useEffect(() => { sb.auth.getSession().then(r => setS(r.data.session)); return sb.auth.onAuthStateChange((_, x) => setS(x)).data.subscription.unsubscribe }, [])
   useEffect(() => { if (s === null) sinSesion() }, [s])
   if (s === undefined) return <Cargando />
+  if (esPublica(h)) return <Publica hash={h} conSesion={!!s} />
   return s ? <Dentro key={s.user.id} id={s.user.id} /> : <Ingreso />
 }
 

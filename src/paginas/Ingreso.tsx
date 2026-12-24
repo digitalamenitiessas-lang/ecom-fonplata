@@ -24,6 +24,7 @@ export default function Ingreso() {
         <li><b>Es su primer ingreso.</b> Use la contraseña provisoria que recibió. Después va a elegir una propia.</li>
         <li><b>Olvidó la contraseña.</b> Pida una nueva a la administración de ECOM.</li>
         <li><b>Usa su DNI.</b> Puede escribirlo con o sin puntos.</li></ul></details>
+      <a href="#verificar">Verificar un certificado</a>
       <div className="socios"><img src="/logos/fonplata.png" alt="FONPLATA, Banco de Desarrollo" /><img src="/logos/ialab.svg" alt="UBA IALAB" /></div>
     </div></div>
 }

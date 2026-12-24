@@ -135,6 +135,54 @@ try {
     igual('archivos: al eliminar el respaldo se puede borrar el archivo', [hace('ecom', `delete from public.evidencias where archivo='${E}'`), await borra('ecom', E)], [1, 1])
     psql("delete from public.evidencias where titulo='Arch ZZ'; delete from public.decisiones where titulo='Arch ZZ'")
   }
+  // Asistencia con QR y certificados verificables.
+  {
+    psql(`insert into public.ediciones(id,nombre,sede,estado,sesiones,umbral) values ('qq','Curso QQ','Sede QQ','en_curso',array[current_date-7,current_date,current_date+30],0.5);
+      insert into public.personas(dni,nombre) values ('91000001','QR Uno'),('91000002','QR Dos'),('91000003','QR Ajena');
+      insert into public.inscripciones(edicion_id,persona_id) select 'qq',id from public.personas where dni in ('91000001','91000002')`)
+    const f = (r, sql) => { const x = como(r && u[r], sql); return x.ok ? x.datos : x.code }, abre = (r, s = 2, m = 30) => f(r, `select to_json(public.abrir_asistencia('qq',${s},${m}))`)
+    const as = (cod, dni, r = null, eq = null) => f(r, `select public.asistir('${cod}',${dni ? `'${dni}'` : 'null'},${eq ? `'${eq}'` : 'null'})`)
+    igual('QR: FONPLATA, inscriptos y anónimos no abren la asistencia', ['fonplata', 'inscripto', 'ajeno', null].map(r => abre(r)), Array(4).fill('42501'))
+    igual('QR: no se abre un encuentro futuro, inexistente ni sin límite', [abre('ecom', 3), abre('ecom', 9), abre('ecom', 2, 9999)], Array(3).fill('P0001'))
+    const id = abre('ialab'), c1 = f('ialab', `select public.codigo_asistencia('${id}')`), cod = c1.codigo
+    igual('QR: el código tiene la forma esperada', /^[0-9a-f]{48}$/.test(cod), true)
+    igual('QR: solo ECOM e IALAB ven el código o lo cierran', ['fonplata', 'inscripto', null].flatMap(r => [f(r, `select public.codigo_asistencia('${id}')`), f(r, `select to_json(public.cerrar_asistencia('${id}')::text)`)]), Array(6).fill('42501'))
+    const EQ = '00000000-0000-4000-8000-000000000001', r1 = as(cod, '91.000.001', null, EQ)
+    igual('QR: sin usuario y con DNI queda presente', [r1.ok, r1.ya, r1.sede], [true, false, 'Sede QQ'])
+    igual('QR: la respuesta no trae datos de la persona', Object.keys(r1).sort(), ['curso', 'fecha', 'ok', 'sede', 'ya'])
+    igual('QR: repetir no duplica', [as(cod, '91000001').ya, real("select count(*) from public.asistencias a join public.inscripciones i on i.id=a.inscripcion_id where i.edicion_id='qq'")], [true, 1])
+    igual('QR: registra el encuentro y el origen', real("select json_build_array(sesion,origen) from public.asistencias a join public.inscripciones i on i.id=a.inscripcion_id where i.edicion_id='qq'"), [2, 'qr'])
+    igual('QR: quien no está inscripto no entra', [as(cod, '91000003').motivo, as(cod, '99999999').motivo, as(cod, null).motivo, as(cod, null, 'ecom').motivo], Array(4).fill('no_inscripto'))
+    igual('QR: códigos inventados o alterados', [as('x', '91000002').motivo, as('a'.repeat(48), '91000002').motivo, as(cod.slice(0, 32) + 'f'.repeat(16), '91000002').motivo], ['cerrado', 'cerrado', 'vencido'])
+    const viejo = k => psql(`select replace(r.id::text,'-','')||app.codigo_qr(r,floor(extract(epoch from now())/30)::bigint-(${k})) from app.registros_qr r where id='${id}'`).trim()
+    igual('QR: una foto vieja del código no sirve', as(viejo(8), '91000002').motivo, 'vencido')
+    igual('QR: un código futuro no sirve', as(viejo(-2), '91000002').motivo, 'vencido')
+    igual('QR: hay tiempo para escribir el DNI', as(viejo(3), '91000002', null, EQ).ok, true)
+    const c2 = f('ecom', `select public.codigo_asistencia('${id}')`); igual('QR: cuenta presentes y teléfonos repetidos', [c2.presentes, c2.compartidos], [2, 1])
+    psql(`insert into app.qr_fallidos(registro) select '${id}' from generate_series(1,100)`); igual('QR: frena a quien prueba DNI al azar', as(cod, '91000001').motivo, 'limite'); psql('delete from app.qr_fallidos')
+    igual('QR: nadie lee ni escribe los registros internos', ['ecom', 'admin', 'inscripto', null].map(r => f(r, 'select count(*) from app.registros_qr')), Array(4).fill('42501'))
+    igual('QR: el origen no se falsea a mano', hace('ecom', "insert into public.asistencias(inscripcion_id,sesion,origen) select id,1,'qr' from public.inscripciones where edicion_id='qq'"), '42501')
+    const id2 = abre('ecom'); igual('QR: abrir de nuevo anula el código anterior', [as(cod, '91000001').motivo, f('ecom', `select public.codigo_asistencia('${id}')`).codigo], ['cerrado', null])
+    const cod2 = f('ecom', `select public.codigo_asistencia('${id2}')`).codigo; f('ecom', `select to_json(public.cerrar_asistencia('${id2}')::text)`); igual('QR: cerrado no registra', as(cod2, '91000001').motivo, 'cerrado')
+    psql("insert into public.inscripciones(edicion_id,persona_id) select 'qq', persona_id from (select app.mi_persona() persona_id from set_config('request.jwt.claim.sub','" + u.inscripto + "',false)) x")
+    const cod3 = f('ecom', `select public.codigo_asistencia('${abre('ecom')}')`).codigo; igual('QR: con sesión de inscripto no hace falta el DNI', as(cod3, null, 'inscripto').ok, true)
+    // Certificados
+    hace('ecom', "update public.ediciones set estado='finalizada', horas=12, firmas='Ana Prueba, Cargo' where id='qq'"); igual('QR: una edición finalizada no abre asistencia', abre('ecom'), 'P0001')
+    hace('ecom', "insert into public.asistencias(inscripcion_id,sesion) select i.id,1 from public.inscripciones i where edicion_id='qq'")
+    igual('certificado: se emite con código al azar', [f('ecom', "select public.certificar('qq')").emitidos >= 2, real("select to_json(bool_and(certificado_codigo ~ '^[0-9A-F]{12}$') and count(distinct certificado_codigo)=count(*)) from public.inscripciones where certificado is not null")], [true, true])
+    const ci = real("select json_build_object('id',i.id,'c',i.certificado_codigo,'n',i.certificado) from public.inscripciones i join public.personas p on p.id=i.persona_id where p.dni='91000001'"), v = x => f(null, `select public.verificar_certificado('${x}')`)
+    const va = v(ci.c); igual('certificado: cualquiera lo verifica', [va.valido, va.nombre, va.numero, va.horas], [true, 'QR Uno', ci.n, 12])
+    igual('certificado: no muestra el DNI completo ni contactos', [va.dni, JSON.stringify(va).includes('91000001'), 'emails' in va], ['001', false, false])
+    igual('certificado: acepta guiones y minúsculas', v(ci.c.toLowerCase().match(/.{4}/g).join('-')).valido, true)
+    igual('certificado: el número correlativo no sirve para averiguar nombres', [v(ci.n), v(''), v('ABC')], Array(3).fill({ valido: false }))
+    const dc = (r, a) => { const x = f(r, `select public.datos_certificados(${a})`); return Array.isArray(x) ? x.length : x }
+    igual('certificado: ECOM descarga los de una edición y nunca todos juntos', [dc('ecom', "'qq'") >= 2, dc('ecom', 'null,null')], [true, 0])
+    igual('certificado: cada inscripto descarga solo el suyo', [dc('inscripto', "'qq'"), dc('inscripto', `null,'${ci.id}'`), dc('inscripto', 'null,null') >= 1], [1, 0, true])
+    igual('certificado: los demás no descargan', ['ialab', 'fonplata', null].map(r => dc(r, "'qq'")), Array(3).fill('42501'))
+    igual('certificado: el código no se escribe a mano', hace('ecom', "update public.inscripciones set certificado_codigo='AAAAAAAAAAAA' where edicion_id='qq'"), '42501')
+    f('ecom', `select to_json(public.anular_certificado('${ci.id}')::text)`); igual('certificado: anulado deja de ser válido', v(ci.c), { valido: false })
+    psql("update public.inscripciones set certificado=null, certificado_fecha=null where edicion_id='qq'; delete from public.inscripciones where edicion_id='qq'; delete from public.ediciones where id='qq'; delete from public.personas where dni like '9100000_'")
+  }
   igual('anónimo no accede a nada nuevo', [...['evidencias', 'requisitos', 'pilotos', 'experiencias', 'mediciones', 'decisiones', 'componentes_banco', 'municipios'].map(t => como(null, `select count(*) from public.${t}`).code), como(null, 'select public.resultado_pilotos()').code, como(null, "select public.certificar('zz')").code], Array(10).fill('42501'))
   // Gestión de usuarios, por la API completa.
   const web = servir(); await new Promise(r => web.on('listening', r)); const B = `http://127.0.0.1:${process.env.DEMO_API || 54320}`
