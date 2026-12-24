@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Copy, KeyRound, Plus } from 'lucide-react'
 import { ROLES, fechaHora, hacer, mensajeError, sb, tabla, useDatos, usuarios, type Fila, type Perfil, type Rol } from '../base'
-import { Campo, Cargando, Falla, Formulario, Modal, Panel, Titulo, Vacio } from '../ui'
+import { Campo, Clave, Cargando, Falla, Formulario, Modal, Panel, Titulo, Vacio } from '../ui'
 
 const DA: Record<Rol, string> = { admin: 'Todo, incluidos usuarios y registro.', ecom: 'Edita el proyecto y ve los datos de los inscriptos.', ialab: 'Lee el proyecto, ve la nómina sin DNI ni contacto y prepara informes para ECOM.', fonplata: 'Ve avance, presupuesto, resúmenes e informes presentados, sin datos personales.', inscripto: 'Ve solo su asistencia, las novedades y sus consultas.' }
 const llano = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
@@ -16,7 +16,7 @@ export function Usuarios({ yo }: { yo: Perfil }) {
   const ver = datos.filter(p => llano(`${p.nombre} ${p.usuario ?? p.email} ${ROLES[p.rol]}`).includes(llano(busca.trim())))
   return <><Titulo t="Usuarios" acciones={<button className="boton" onClick={() => setNuevo(true)}><Plus size={17} />Crear usuario</button>}>Solo entra quien tiene un usuario activo.</Titulo>{falla && <Falla>{falla}</Falla>}
     <Panel><Campo t="Buscar"><input type="search" value={busca} onChange={x => setBusca(x.target.value)} /></Campo>
-      {ver.length ? <div className="desliza"><table><thead><tr><th>Persona</th><th>Rol</th><th>Acceso</th><th>Contraseña</th></tr></thead><tbody>{ver.map(p => <tr key={p.id}><td><b>{p.nombre}</b><small>{p.usuario ?? p.email}</small></td>
+      {ver.length ? <div className="desliza"><table className="tarjetas"><thead><tr><th>Persona</th><th>Rol</th><th>Acceso</th><th>Contraseña</th></tr></thead><tbody>{ver.map(p => <tr key={p.id}><td><b>{p.nombre}</b><small>{p.usuario ?? p.email}</small></td>
         <td>{p.rol === 'inscripto' ? ROLES.inscripto : <select aria-label={`Rol de ${p.nombre}`} value={p.rol} disabled={p.id === yo.id} onChange={x => cambiar(p.id, { rol: x.target.value })}>{Object.entries(ROLES).filter(([k]) => k !== 'inscripto').map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>}</td>
         <td><label className="tilde"><input type="checkbox" checked={p.activo} disabled={p.id === yo.id} onChange={x => cambiar(p.id, { activo: x.target.checked })} />Activo</label></td>
         <td>{p.id === yo.id ? <a className="enlace" href="#cuenta">Mi cuenta</a> : <button className="enlace" onClick={() => setReset(p)}><KeyRound size={15} /> Restablecer</button>}{p.clave_provisoria && <small>Provisoria, sin cambiar</small>}</td></tr>)}</tbody></table></div> : <Vacio titulo="No hay usuarios con ese dato" />}</Panel>
@@ -59,7 +59,7 @@ export function Registro() {
   return <><Titulo t="Registro">Últimos 300 cambios hechos en la plataforma.</Titulo><Panel>{datos.length ? <div className="desliza"><table><thead><tr><th>Momento</th><th>Persona</th><th>Acción</th><th>Registro</th></tr></thead><tbody>{datos.map(a => <tr key={a.id}><td>{fechaHora(a.momento)}</td><td>{a.usuario}</td><td>{ACC[a.accion]} en {a.tabla.replace('_', ' ')}</td><td><small>{a.registro}</small></td></tr>)}</tbody></table></div> : <Vacio titulo="Todavía no hay cambios registrados" />}</Panel></>
 }
 export function ClaveNueva({ listo }: { listo: () => void }) {
-  return <Formulario limpiar boton="Guardar contraseña" enviar={async d => { if (d.a !== d.b) throw new Error('Las contraseñas no coinciden.'); await hacer(sb.auth.updateUser({ password: d.a })); listo() }}><Campo t="Contraseña nueva" ayuda="Al menos 10 caracteres."><input name="a" type="password" minLength={10} autoComplete="new-password" required /></Campo><Campo t="Repetir contraseña"><input name="b" type="password" autoComplete="new-password" required /></Campo></Formulario>
+  return <Formulario limpiar boton="Guardar contraseña" enviar={async d => { if (d.a !== d.b) throw new Error('Las contraseñas no coinciden.'); await hacer(sb.auth.updateUser({ password: d.a })); listo() }}><Clave t="Contraseña nueva" ayuda="Al menos 10 caracteres." name="a" minLength={10} autoComplete="new-password" required /><Clave t="Repetir contraseña" name="b" autoComplete="new-password" required /></Formulario>
 }
 export function Cuenta({ yo }: { yo: Perfil }) {
   const [ok, setOk] = useState(false)

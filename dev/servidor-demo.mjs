@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import { atender } from '../supabase/functions/usuarios/atender.ts'
 import { atender as charlar } from '../supabase/functions/chat/atender.ts'
+import { atender as alertar } from '../supabase/functions/alertas/atender.ts'
 import { atender as asistir } from '../supabase/functions/asistente/atender.ts'
 
 const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -69,9 +70,9 @@ export function admin(metodo, uid, cuerpo) {
 
 export function rest(uid, metodo, url, cuerpo, representacion) {
   const [, , , recurso, fn] = url.pathname.split('/')
-  if (recurso === 'rpc') return como(uid, `select to_json(public.${id(fn)}(${Object.entries(cuerpo || {}).map(([k, v]) => `${id(k)} => ${lit(v)}`).join(',')}))`)
+  if (recurso === 'rpc') return como(uid, `select to_json(public.${id(fn)}(${Object.entries(cuerpo || {}).map(([k, v]) => `${id(k)} => ${lit(v && typeof v === 'object' ? JSON.stringify(v) : v)}`).join(',')}))`)
   const t = `public.${id(recurso)}`
-  const filtros = [...url.searchParams].filter(([k]) => !['select', 'order', 'limit', 'columns'].includes(k)).map(([k, v]) => { if (!v.startsWith('eq.')) throw new Error('filtro no soportado en la demo'); return `${id(k)}::text = ${lit(v.slice(3))}` })
+  const filtros = [...url.searchParams].filter(([k]) => !['select', 'order', 'limit', 'columns'].includes(k)).map(([k, v]) => { if (v === 'is.null') return `${id(k)} is null`; if (!v.startsWith('eq.')) throw new Error('filtro no soportado en la demo'); return `${id(k)}::text = ${lit(v.slice(3))}` })
   const donde = filtros.length ? ` where ${filtros.join(' and ')}` : ''
   const orden = url.searchParams.get('order')?.split(',').map(o => { const [c, d] = o.split('.'); return `${id(c)} ${d === 'desc' ? 'desc' : 'asc'}` }).join(',')
   if (metodo === 'GET') return como(uid, `select coalesce(json_agg(x),'[]') from (select * from ${t}${donde}${orden ? ` order by ${orden}` : ''}${url.searchParams.get('limit') ? ` limit ${Number(url.searchParams.get('limit'))}` : ''}) x`)
@@ -101,6 +102,7 @@ export function servir() {
         }
         if (url.pathname === '/functions/v1/usuarios') return atender(new Request(url, { method: q.method, headers: { authorization: q.headers.authorization || '' }, body: c }), `http://127.0.0.1:${API}`, SERVICIO).then(async x => fin(x.status, await x.json()))
         if (url.pathname === '/functions/v1/asistente') return asistir(new Request(url, { method: q.method, headers: { authorization: q.headers.authorization || '' }, body: c }), `http://127.0.0.1:${API}`, SERVICIO, { clave: process.env.OPENROUTER_API_KEY, modelo: process.env.OPENROUTER_MODEL, url: process.env.OPENROUTER_URL }).then(async x => fin(x.status, await x.json()))
+        if (url.pathname === '/functions/v1/alertas') return alertar(new Request(url, { method: q.method, body: c }), `http://127.0.0.1:${API}`, SERVICIO, { clave: process.env.OPENROUTER_API_KEY, modelo: process.env.OPENROUTER_MODEL, url: process.env.OPENROUTER_URL }).then(async x => fin(x.status, await x.json()))
         if (url.pathname === '/functions/v1/chat') return charlar(new Request(url, { method: q.method, headers: { authorization: q.headers.authorization || '' }, body: c }), `http://127.0.0.1:${API}`, { clave: process.env.OPENROUTER_API_KEY, modelo: process.env.OPENROUTER_MODEL, url: process.env.OPENROUTER_URL }).then(async x => fin(x.status, await x.json()))
         if (url.pathname.startsWith('/auth/v1/admin/users')) { if (sub(q) !== SERVICIO) return fin(401, {}); const x = admin(q.method, url.pathname.split('/')[5], cuerpo); return fin(x.s, x.d) }
         if (url.pathname === '/auth/v1/user' && q.method === 'PUT') {

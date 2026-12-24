@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
+import { PIEZAS } from '../supabase/functions/chat/guia'
 
-/** Una dirección es `seccion/foco,foco`. Cada foco coincide con el atributo data-foco de un elemento de la pantalla. */
+/** Una dirección es `seccion/foco,foco`. Cada foco coincide con el atributo data-foco de un elemento, o con una pieza de la guía (`guia:id`). */
 const leer = () => (location.hash.split('/')[1] ?? '').split(',').filter(x => /^[\w.:-]+$/.test(x))
 
 /** Focos pedidos. La lista se renueva en cada navegación, aunque la dirección sea la misma. */
@@ -17,7 +18,7 @@ export function enfocar(focos: string[]) {
   if (!focos.length) return () => {}
   const marcados = new Set<Element>(); let visto = false
   const buscar = () => {
-    const hay = [...document.querySelectorAll(focos.map(f => `#contenido [data-foco="${f}"]`).join(','))]
+    const hay = focos.flatMap(f => { const g = f.startsWith('guia:') && PIEZAS.find(p => 'guia:' + p.id === f)?.en; if (!g) return [...document.querySelectorAll(`#contenido [data-foco="${f}"]`)]; const e = document.querySelector('#contenido')?.querySelector(g); return e ? [e] : [] })
     for (const e of hay) if (!marcados.has(e)) { marcados.add(e); e.setAttribute('data-enfocado', '') }
     if (!visto && hay[0]) { visto = true; requestAnimationFrame(() => hay[0].scrollIntoView({ block: 'start', inline: 'nearest' })) }
     if (marcados.size >= focos.length) o.disconnect()
@@ -35,5 +36,5 @@ document.addEventListener('input', e => {
 })
 export function sinGuardar() {
   for (const c of tocados) if (!c.isConnected) tocados.delete(c)
-  return !!document.querySelector('dialog[open]') || [...tocados].some(c => c.value.trim())
+  return !!document.querySelector('dialog[open]:not(.capa)') || [...tocados].some(c => c.value.trim())
 }

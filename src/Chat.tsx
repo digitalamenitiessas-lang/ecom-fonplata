@@ -5,7 +5,7 @@ import { irA, sinGuardar } from './foco'
 import { Barras, Falla } from './ui'
 
 type M = { rol: 'usuario' | 'asistente'; texto: string; destino?: string }
-const IDEAS = ['¿Qué falta para responder a FONPLATA?', '¿Cómo se distribuye el presupuesto?', '¿Qué actividades empiezan en el mes 1?', '¿Cómo presento un informe?']
+const IDEAS = ['¿Qué puedo hacer en esta pantalla?', '¿Qué falta para responder a FONPLATA?', '¿Cómo se distribuye el presupuesto?', '¿Qué actividades empiezan en el mes 1?', '¿Cómo presento un informe?']
 const Logo = () => <span className="logo-rosa" role="img" aria-label="ECOM" />
 
 /** Convierte [[seccion]] en un enlace, solo si la persona puede abrirla. */
@@ -18,8 +18,10 @@ export default function Chat({ secciones }: { secciones: Record<string, string> 
   const fin = useRef<HTMLDivElement>(null), campo = useRef<HTMLTextAreaElement>(null), boton = useRef<HTMLButtonElement>(null), charla = useRef(0)
   useEffect(() => { if (abierto) campo.current?.focus() }, [abierto])
   useEffect(() => { fin.current?.scrollIntoView({ block: 'nearest' }) }, [ms, va, error, abierto])
+  // El botón de ayuda abre el chat con la consulta empezada, o lo cierra para no tapar la guía.
+  useEffect(() => { const f = (e: Event) => { const t = (e as CustomEvent<string>).detail; setAbierto(!!t); if (t) { setTexto(t); setTimeout(() => { const c = campo.current; c?.focus(); c?.setSelectionRange(t.length, t.length) }) } }; addEventListener('consultar', f); return () => removeEventListener('consultar', f) }, [])
   const cerrar = () => { setAbierto(false); setTimeout(() => boton.current?.focus()) }
-  const ir = (d: string) => { setBaja(true); irA(d) }
+  const ir = (d: string) => { if (d !== 'recorrido') setBaja(true); irA(d) }
   async function enviar(t: string) {
     if (!t.trim() || va) return
     const n = charla.current, previos = ms, pantalla = location.hash.slice(1); const lista: M[] = [...ms, { rol: 'usuario', texto: t.trim() }]; setMs(lista); setTexto(''); setError(''); setVa(true)
@@ -29,7 +31,7 @@ export default function Chat({ secciones }: { secciones: Record<string, string> 
       if (n !== charla.current) return
       const destino = typeof data.destino === 'string' && secciones[data.destino.split('/')[0]] ? data.destino as string : undefined
       // Si mientras tanto cambió de pantalla o tiene algo sin guardar, se ofrece el enlace en lugar de moverla.
-      const mover = !!destino && location.hash.slice(1) === pantalla && !sinGuardar()
+      const mover = !!destino && destino !== 'recorrido' && location.hash.slice(1) === pantalla && !sinGuardar()
       setMs([...lista, { rol: 'asistente', texto: data.texto, destino }]); if (mover) ir(destino)
     } catch (x) { if (n === charla.current) { setError(mensajeError(x)); setMs(previos); setTexto(t) } } finally { if (n === charla.current) setVa(false) }
   }

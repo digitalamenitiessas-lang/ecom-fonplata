@@ -1,0 +1,113 @@
+// Guía única de la plataforma. La usan el recorrido, el botón de ayuda (src/Guia.tsx) y el chat (atender.ts).
+// Para explicar algo nuevo alcanza con agregarlo acá. `en` es un selector dentro de la pantalla; sin `en`, lo sabe solo el chat.
+export type RolGuia = 'admin' | 'ecom' | 'ialab' | 'fonplata' | 'inscripto'
+export type Pieza = { id: string; seccion: string; t: string; texto: string; edita?: string; roles?: RolGuia[]; en?: string }
+const E: RolGuia[] = ['admin', 'ecom'], EI: RolGuia[] = [...E, 'ialab'], T: RolGuia[] = [...EI, 'fonplata']
+
+export const SECCIONES: Record<string, { t: string; texto: string; roles: RolGuia[] }> = {
+  tablero: { t: 'Tablero', texto: 'Resume el proyecto: etapa, avance, metas, pendientes y últimos movimientos.', roles: T },
+  alertas: { t: 'Alertas', texto: 'Avisa sobre vencimientos, datos faltantes y contradicciones. Se revisa todos los días a las 8.', roles: E },
+  asuntos: { t: 'Observaciones', texto: 'Reúne las observaciones de FONPLATA, las consultas y las definiciones pendientes, con su estado y respuesta.', roles: T },
+  datos: { t: 'Datos de ECOM', texto: 'Lista la información que ECOM tiene que completar para responder a FONPLATA.', roles: EI },
+  asistente: { t: 'Asistente', texto: 'Una IA revisa todo el proyecto y señala contradicciones y datos faltantes.', roles: EI },
+  plan: { t: 'Plan de trabajo', texto: 'Muestra el cronograma, los productos, las metas y los riesgos de cada componente.', roles: T },
+  presupuesto: { t: 'Presupuesto', texto: 'Muestra lo previsto y lo ejecutado por rubro, y los desembolsos.', roles: T },
+  formacion: { t: 'Formación', texto: 'Muestra los cursos, la cantidad de participantes, la asistencia y su origen.', roles: T },
+  informes: { t: 'Informes', texto: 'Acá se preparan, se presentan y se leen los informes. Se pueden imprimir o guardar en PDF.', roles: T },
+  mensajes: { t: 'Mensajes', texto: 'Conversaciones entre las instituciones y consultas de los inscriptos.', roles: [...T, 'inscripto'] },
+  novedades: { t: 'Novedades', texto: 'Avisos que el equipo organizador publica para los inscriptos.', roles: [...EI, 'inscripto'] },
+  usuarios: { t: 'Usuarios', texto: 'Acá se crean los accesos, se restablecen contraseñas y se suspenden usuarios.', roles: ['admin'] },
+  registro: { t: 'Registro', texto: 'Muestra quién cambió qué y cuándo. Incluye los últimos 300 cambios.', roles: ['admin'] },
+  curso: { t: 'Mi curso', texto: 'Muestra las fechas de los encuentros y su asistencia.', roles: ['inscripto'] },
+  cuenta: { t: 'Mi cuenta', texto: 'Acá cambia su contraseña.', roles: [...T, 'inscripto'] },
+}
+
+/** `seccion: '*'` está en todas las pantallas y su selector se busca en toda la página. */
+export const PIEZAS: Pieza[] = [
+  { id: 'menu', seccion: '*', t: 'Menú', texto: 'Desde acá se llega a todas las secciones. Solo aparecen las que corresponden a su rol.', en: 'aside nav, aside .menu' },
+  { id: 'cuenta', seccion: '*', t: 'Su cuenta', texto: 'Muestra su nombre y su rol. Al tocarlo puede cambiar la contraseña.', en: 'aside .pie a' },
+  { id: 'salir', seccion: '*', t: 'Cerrar sesión', texto: 'Sale de la plataforma en este dispositivo. Úselo siempre en computadoras compartidas.', en: 'aside .pie button' },
+  { id: 'saludo', seccion: '*', t: 'Saludo', texto: 'Al ingresar, cuenta lo que cambió desde su última visita en este dispositivo. Cada etiqueta lleva a la sección.', en: '#contenido .saludo' },
+  { id: 'chat', seccion: '*', t: 'Chat de consultas', texto: 'Pregunte con sus palabras sobre el proyecto o sobre cómo usar la plataforma. La respuesta abre la pantalla que corresponde y resalta el dato. Admite 100 consultas por día.', roles: EI, en: '.chat-boton' },
+  { id: 'ayuda', seccion: '*', t: 'Botón de ayuda', texto: 'Tóquelo en cualquier pantalla y elija lo que quiera entender. También permite repetir este recorrido.', en: '.ayuda-boton' },
+
+  { id: 'tablero-estado', seccion: 'tablero', t: 'Estado general', texto: 'Muestra la etapa de la operación y cuánto se avanzó en actividades, productos y presupuesto.', edita: 'La etapa se cambia con el selector.', en: '.hero' },
+  { id: 'tablero-metas', seccion: 'tablero', t: 'Metas comprometidas', texto: 'Compara lo alcanzado con lo comprometido en cada indicador.', edita: 'Los valores se actualizan en Plan de trabajo.', en: '[data-foco=metas]' },
+  { id: 'tablero-pendientes', seccion: 'tablero', t: 'Por resolver', texto: 'Muestra hasta seis temas pendientes o en preparación. La lista completa está en Observaciones.', en: '[data-foco=pendientes]' },
+  { id: 'tablero-movimientos', seccion: 'tablero', t: 'Últimos movimientos', texto: 'Los cinco informes o conversaciones con actividad más reciente. Toque uno para abrirlo.', en: '[data-foco=movimientos]' },
+  { id: 'tablero-formacion', seccion: 'tablero', t: 'Formación previa', texto: 'Resume los cursos dictados antes de la cooperación. Son antecedentes: no suman a las metas.', en: '[data-foco=formacion]' },
+
+  { id: 'alertas-lista', seccion: 'alertas', t: 'Alertas abiertas', texto: 'Cada una explica qué pasa y lleva al lugar donde se resuelve. Se cierra sola cuando se corrige la causa. Con «Descartar» deja de aparecer. Las que señala la IA hay que verificarlas.', en: '.titulo ~ .panel' },
+  { id: 'alertas-actualizar', seccion: 'alertas', t: 'Actualizar', texto: 'Vuelve a revisar vencimientos y datos faltantes en el momento. La búsqueda de contradicciones con IA se hace una vez por día.', en: '.titulo .acciones .boton' },
+
+  { id: 'asuntos-lista', seccion: 'asuntos', t: 'Lista de temas', texto: 'Toque un tema para leer el detalle y la respuesta.', edita: 'Ahí también se escribe la respuesta, se asigna un responsable y un vencimiento, y se marca si FONPLATA puede verlo.', en: '.lista.grande' },
+  { id: 'asuntos-estado', seccion: 'asuntos', t: 'Estado del tema', texto: 'Va de pendiente a en preparación, respondido y cerrado.', edita: 'Se cambia desde acá y queda guardado en el momento.', en: '.lista.grande .estado' },
+  { id: 'asuntos-interno', seccion: 'asuntos', t: 'Tema interno', texto: 'El ojo tachado indica que FONPLATA no ve ese tema.', edita: 'Para mostrarlo, ábralo y marque «Visible para FONPLATA».', roles: EI, en: '.fila span svg' },
+  { id: 'asuntos-agregar', seccion: 'asuntos', t: 'Agregar un tema', texto: 'Registra una observación, consulta, definición o dato por reunir. Empieza como interno.', roles: E, en: '.titulo .acciones .boton' },
+  { id: 'asuntos-notas', seccion: 'asuntos', t: 'Notas internas', texto: 'Dentro de cada tema, ECOM e IALAB pueden dejar notas que FONPLATA no ve.', roles: EI },
+
+  { id: 'datos-avance', seccion: 'datos', t: 'Datos completos', texto: 'Cuenta cuántos datos ya están completos y confirmados.', en: '.medidor' },
+  { id: 'datos-lista', seccion: 'datos', t: 'Datos por completar', texto: 'Toque un renglón para ver qué se pide y qué se cargó.', edita: 'Puede guardar una parte y seguir después. Cuando el dato sea definitivo, marque «Está completo y confirmado».', en: '.lista.grande' },
+  { id: 'datos-fuente', seccion: 'datos', t: 'Fuente del dato', texto: 'Cada dato indica de qué documento o área salió y en qué fecha.' },
+
+  { id: 'asistente-revisar', seccion: 'asistente', t: 'Revisar el proyecto', texto: 'Inicia una revisión completa. Demora uno o dos minutos y el resultado queda guardado. Verifique cada hallazgo antes de usarlo.', en: '.titulo .acciones .boton' },
+  { id: 'asistente-pregunta', seccion: 'asistente', t: 'Pregunta al asistente', texto: 'Sirve para analizar un punto a fondo. No escriba datos personales. Para dudas rápidas conviene el chat.', en: '.formulario' },
+  { id: 'asistente-hallazgos', seccion: 'asistente', t: 'Pedidos preparados', texto: 'Cada hallazgo puede traer un pedido listo para copiar y enviar.', edita: '«Agregar a pendientes» lo suma a Observaciones como interno.', en: '.acciones.pedido' },
+
+  { id: 'plan-filtros', seccion: 'plan', t: 'Filtro por componente', texto: 'Elija un componente para ver solo sus actividades, productos y metas.', en: '.filtros' },
+  { id: 'plan-cronograma', seccion: 'plan', t: 'Cronograma', texto: 'Cada barra va del mes de inicio al mes de cierre de una actividad, contados desde que empieza la ejecución. El color indica el estado.', edita: 'El estado se cambia en la última columna.', en: '[data-foco=cronograma]' },
+  { id: 'plan-productos', seccion: 'plan', t: 'Productos a entregar', texto: 'Lista los entregables con su responsable y su estado, de pendiente a aprobado.', edita: 'El estado se cambia desde cada renglón.', en: '[data-foco=productos]' },
+  { id: 'plan-metas', seccion: 'plan', t: 'Metas', texto: 'Muestra el valor alcanzado en cada indicador.', edita: 'Escriba el valor nuevo y salga del casillero para guardarlo. El Tablero se actualiza solo.', en: '[data-foco=metas]' },
+  { id: 'plan-riesgos', seccion: 'plan', t: 'Riesgos', texto: 'Cada riesgo indica su nivel y cómo se previene.', edita: 'El nivel se cambia desde cada renglón.', en: '[data-foco=riesgos]' },
+
+  { id: 'presupuesto-distribucion', seccion: 'presupuesto', t: 'Distribución por componente', texto: 'Muestra qué parte del presupuesto lleva cada componente.', en: '[data-foco=distribucion]' },
+  { id: 'presupuesto-ejecucion', seccion: 'presupuesto', t: 'Ejecución por rubro', texto: 'Compara lo previsto con lo gastado, en dólares.', edita: 'Escriba el monto ejecutado y salga del casillero para guardarlo.', en: '[data-foco=ejecucion]' },
+  { id: 'presupuesto-perfil', seccion: 'presupuesto', t: 'Desembolsos según el perfil', texto: 'Muestra cada tramo, su condición y si está previsto, solicitado o recibido.', edita: 'El estado se cambia desde cada tramo.', en: '[data-foco=perfil]' },
+  { id: 'presupuesto-propuesta', seccion: 'presupuesto', t: 'Propuesta en revisión', texto: 'Una distribución alternativa de los desembolsos que todavía no está validada.', edita: 'La casilla decide si FONPLATA puede verla.', en: '[data-foco=propuesta]' },
+
+  { id: 'formacion-sedes', seccion: 'formacion', t: 'Ediciones', texto: 'Elija la sede del curso que quiere ver.', en: '.filtros' },
+  { id: 'formacion-edicion', seccion: 'formacion', t: 'Resumen de la edición', texto: 'Muestra cuántas personas participan y, si ya hay encuentros, cuántas alcanzan la asistencia mínima.', edita: 'Acá también se cambian la asistencia mínima y el estado, y se agregan fechas.', en: '[data-foco^="edicion:"]' },
+  { id: 'formacion-asistencia', seccion: 'formacion', t: 'Asistentes por encuentro', texto: 'Compara cuántas personas fueron a cada encuentro.', en: '[data-foco^="asistencia:"]' },
+  { id: 'formacion-cantidad', seccion: 'formacion', t: 'Personas según encuentros asistidos', texto: 'Muestra cuántas personas fueron a 0, 1, 2 o más encuentros. En color pleno, quienes alcanzan la asistencia mínima.', en: '[data-foco^="cantidad:"]' },
+  { id: 'formacion-municipios', seccion: 'formacion', t: 'Municipio de origen', texto: 'Muestra de dónde vienen los participantes.', en: '[data-foco^="municipios:"]' },
+  { id: 'formacion-organismos', seccion: 'formacion', t: 'Organismo', texto: 'Muestra en qué organismos trabajan los participantes.', en: '[data-foco^="organismos:"]' },
+  { id: 'formacion-nomina', seccion: 'formacion', t: 'Nómina', texto: 'Busque y filtre personas, vea su asistencia y descargue la lista en una planilla.', edita: 'Toque los cuadros para marcar presente o ausente.', roles: EI, en: '[data-foco^="nomina:"]' },
+  { id: 'formacion-nueva', seccion: 'formacion', t: 'Nueva edición', texto: 'Crea un curso con su sede y su año. Después se cargan las fechas y las personas.', roles: E, en: '.titulo .acciones .boton' },
+
+  { id: 'informes-nuevo', seccion: 'informes', t: 'Nuevo informe', texto: 'Crea un borrador con los datos vigentes ya cargados. Solo falta completar el texto.', roles: EI, en: '.titulo .acciones .boton' },
+  { id: 'informes-lista', seccion: 'informes', t: 'Lista de informes', texto: 'Toque un informe para leerlo, imprimirlo o guardarlo en PDF. En los presentados se puede acusar recibo, aprobar u observar.', en: '.titulo + .panel' },
+  { id: 'informes-acciones', seccion: 'informes', t: 'Acciones del informe', texto: 'Permite imprimir o guardar en PDF. En un borrador propio también se guarda, se actualizan los datos y se presenta. Una vez presentado no se modifica.', en: '.barra .acciones' },
+  { id: 'informes-recepcion', seccion: 'informes', t: 'Recepción', texto: 'Quien recibe el informe acusa recibo, lo aprueba o escribe observaciones.', en: '.hoja ~ .panel' },
+
+  { id: 'mensajes-nuevo', seccion: 'mensajes', t: 'Escribir un mensaje', texto: 'Inicia una conversación nueva. Entre instituciones, primero se elige quiénes participan. Las consultas de los inscriptos llegan a ECOM e IALAB.', en: '.titulo .acciones .boton' },
+  { id: 'mensajes-lista', seccion: 'mensajes', t: 'Conversaciones', texto: 'Las más recientes aparecen primero. Cada una indica quiénes pueden leerla.', en: '.correo' },
+  { id: 'mensajes-filtros', seccion: 'mensajes', t: 'Filtro por destinatarios', texto: 'Muestra solo las conversaciones con esos participantes.', en: '.filtros' },
+
+  { id: 'novedades-publicar', seccion: 'novedades', t: 'Publicar novedad', texto: 'Publica un aviso para todos los inscriptos o para los de una edición. No envía correos.', roles: E, en: '.titulo .acciones .boton' },
+  { id: 'novedades-lista', seccion: 'novedades', t: 'Avisos publicados', texto: 'Los más recientes aparecen primero.', edita: '«Copiar correos» copia las direcciones de los destinatarios para avisarles por su correo.', en: '.titulo ~ .panel' },
+
+  { id: 'usuarios-crear', seccion: 'usuarios', t: 'Crear usuario', texto: 'Elija el rol y el nombre de usuario. La plataforma muestra una única vez la contraseña provisoria, para que usted la entregue.', en: '.titulo .acciones .boton' },
+  { id: 'usuarios-lista', seccion: 'usuarios', t: 'Usuarios', texto: 'Desde cada renglón se cambia el rol, se suspende el acceso o se restablece la contraseña.', en: '.titulo ~ .panel' },
+  { id: 'registro-lista', seccion: 'registro', t: 'Registro de cambios', texto: 'Muestra momento, persona, acción y elemento modificado. No se puede editar.', en: '.titulo ~ .panel' },
+
+  { id: 'curso-encuentros', seccion: 'curso', t: 'Encuentros y asistencia', texto: 'Muestra cada fecha y si figura presente. Debajo indica si alcanza la asistencia mínima. Si algo no es correcto, avise desde Mensajes.', en: '.titulo ~ .panel' },
+  { id: 'cuenta-clave', seccion: 'cuenta', t: 'Cambiar la contraseña', texto: 'Escriba dos veces la contraseña nueva, de al menos 10 caracteres.', en: '.titulo ~ .panel' },
+]
+
+/** Paradas del recorrido de primer ingreso, en orden. */
+export const RECORRIDOS: Record<RolGuia, string[]> = {
+  admin: ['menu', 'tablero-estado', 'alertas-lista', 'asuntos-lista', 'datos-lista', 'plan-cronograma', 'presupuesto-ejecucion', 'formacion-edicion', 'informes-nuevo', 'mensajes-nuevo', 'usuarios-crear', 'chat', 'ayuda'],
+  ecom: ['menu', 'tablero-estado', 'alertas-lista', 'asuntos-lista', 'datos-lista', 'plan-cronograma', 'presupuesto-ejecucion', 'formacion-edicion', 'informes-nuevo', 'mensajes-nuevo', 'chat', 'ayuda'],
+  ialab: ['menu', 'tablero-estado', 'plan-cronograma', 'formacion-edicion', 'asistente-revisar', 'informes-nuevo', 'mensajes-nuevo', 'chat', 'ayuda'],
+  fonplata: ['menu', 'tablero-estado', 'asuntos-lista', 'plan-cronograma', 'presupuesto-ejecucion', 'informes-lista', 'mensajes-nuevo', 'ayuda'],
+  inscripto: ['menu', 'curso-encuentros', 'novedades-lista', 'mensajes-nuevo', 'ayuda'],
+}
+export const puedeVer = (p: { roles?: RolGuia[] }, rol: RolGuia) => !p.roles || p.roles.includes(rol)
+export const explicar = (p: Pieza, rol: RolGuia) => p.edita && E.includes(rol) ? `${p.texto} ${p.edita}` : p.texto
+
+export const QUIEN: Record<RolGuia, string> = { admin: 'administración', ecom: 'equipo ECOM', ialab: 'IALAB', fonplata: 'FONPLATA', inscripto: 'inscriptos' }
+/** La misma guía, en texto para la consigna del chat. */
+export const guiaParaChat = () => Object.entries(SECCIONES).filter(([k]) => k !== 'curso').map(([k, s]) =>
+  `[[${k}]] ${s.t}. ${s.texto} La ven: ${s.roles.map(r => QUIEN[r]).join(', ')}.\n` + PIEZAS.filter(p => p.seccion === k).map(p =>
+    `- ${p.en ? `guia:${p.id} ` : ''}${p.t}: ${p.texto}${p.edita ? ` Solo ECOM y administración: ${p.edita}` : ''}${p.roles ? ` Disponible para: ${p.roles.map(r => QUIEN[r]).join(', ')}.` : ''}`).join('\n')).join('\n')
+  + `\nEn todas las pantallas:\n` + PIEZAS.filter(p => p.seccion === '*').map(p => `- ${p.t}: ${p.texto}`).join('\n')

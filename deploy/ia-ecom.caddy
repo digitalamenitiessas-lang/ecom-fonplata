@@ -1,6 +1,6 @@
 # Ecosistema IA Chaco (ECOM). Sitio estático; los datos y permisos están en Supabase.
-# La segunda dirección es provisoria: funciona sin DNS de ECOM.
-ia.ecom.com.ar, ia-ecom.2-25-185-242.sslip.io {
+# Las direcciones nip.io y sslip.io son provisorias: funcionan sin DNS de ECOM.
+ia.ecom.com.ar, ia-ecom.2-25-185-242.nip.io, ia-ecom.2-25-185-242.sslip.io {
 	root * /var/www/ia-ecom
 	encode zstd gzip
 	header {

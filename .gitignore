@@ -6,3 +6,4 @@ dist
 # Contiene datos personales (DNI, teléfonos, correos): nunca al repositorio.
 supabase/privado
 .DS_Store
+supabase/.temp

@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { AlertTriangle, Check, CircleDashed, Clock, Eye, X } from 'lucide-react'
+import { useEffect, useId, useRef, useState, type FormEvent, type InputHTMLAttributes, type KeyboardEvent, type ReactNode } from 'react'
+import { AlertTriangle, Check, CircleDashed, Clock, Eye, EyeOff, X } from 'lucide-react'
 import { mensajeError } from './base'
 
 /** Las tres barras de la E de ECOM: marca de carga y de avance. */
@@ -51,12 +51,22 @@ export function Modal({ t, cerrar, children, ancho }: { t: string; cerrar: () =>
   return <dialog ref={r} className={ancho ? 'ancho' : ''} aria-label={t} onCancel={e => { e.preventDefault(); cerrar() }}><div className="panel-t"><h2>{t}</h2><button className="icono" aria-label="Cerrar" onClick={cerrar}><X size={20} /></button></div>{children}</dialog>
 }
 /** Formulario con envío, espera y error resueltos. */
-export function Formulario({ enviar, boton, children, limpiar, className = '' }: { enviar: (d: Record<string, string>) => Promise<unknown>; boton: string; children: ReactNode; limpiar?: boolean; className?: string }) {
+export function Formulario({ enviar, boton, children, limpiar, espera = 'Un momento', className = '' }: { espera?: string; enviar: (d: Record<string, string>) => Promise<unknown>; boton: string; children: ReactNode; limpiar?: boolean; className?: string }) {
   const [error, setError] = useState(''); const [va, setVa] = useState(false)
   async function on(e: FormEvent<HTMLFormElement>) {
     e.preventDefault(); const f = e.currentTarget; setVa(true); setError('')
     try { await enviar(Object.fromEntries(new FormData(f)) as Record<string, string>); if (limpiar) f.reset() } catch (x) { setError(mensajeError(x)) } finally { setVa(false) }
   }
-  return <form className={'formulario ' + className} onSubmit={on}>{children}{error && <Falla>{error}</Falla>}<button className="boton" disabled={va}>{va ? 'Un momento' : boton}</button></form>
+  return <form className={'formulario ' + className} onSubmit={on}>{children}{error && <Falla>{error}</Falla>}<button className="boton" disabled={va} aria-busy={va}>{va ? espera : boton}</button></form>
 }
 export const Campo = ({ t, ayuda, children }: { t: string; ayuda?: string; children: ReactNode }) => <label className="campo"><span>{t}</span>{children}{ayuda && <small>{ayuda}</small>}</label>
+
+/** Contraseña con opción de verla y aviso de mayúsculas activadas. */
+export function Clave({ t, ayuda, ...resto }: { t: string; ayuda?: string } & InputHTMLAttributes<HTMLInputElement>) {
+  const [ver, setVer] = useState(false); const [mayus, setMayus] = useState(false); const id = useId()
+  const mirar = (e: KeyboardEvent<HTMLInputElement>) => setMayus(!!e.getModifierState?.('CapsLock'))
+  return <div className="campo"><label htmlFor={id}>{t}</label>
+    <div className="clave"><input {...resto} id={id} type={ver ? 'text' : 'password'} autoCapitalize="none" autoCorrect="off" spellCheck={false} aria-describedby={id + 'a'} onKeyDown={mirar} onKeyUp={mirar} onBlur={() => setMayus(false)} />
+      <button type="button" className="icono" aria-label={ver ? 'Ocultar contraseña' : 'Mostrar contraseña'} title={ver ? 'Ocultar contraseña' : 'Mostrar contraseña'} onClick={() => setVer(!ver)}>{ver ? <EyeOff size={19} /> : <Eye size={19} />}</button></div>
+    <small id={id + 'a'} role="status">{mayus ? 'Las mayúsculas están activadas.' : ayuda}</small></div>
+}
