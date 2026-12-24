@@ -1,6 +1,6 @@
 // Comprueba en Postgres real que cada rol vea y haga solo lo que le corresponde.
 import http from 'node:http'
-import { avisos, iniciar, servir, usuario, como, psql } from './servidor-demo.mjs'
+import { almacen, avisos, iniciar, servir, usuario, como, psql } from './servidor-demo.mjs'
 import { b64, cifrar, de64 } from '../supabase/functions/avisos/empuje.ts'
 const parar = iniciar(); let fallas = 0, total = 0
 const ver = (n, ok, extra = '') => { total++; if (!ok) fallas++; console.log(`${ok ? 'ok   ' : 'FALLA'} ${n}${ok ? '' : ' ' + JSON.stringify(extra)}`) }
@@ -114,6 +114,27 @@ try {
   igual('alertas: respaldos por revisar, observados y compromisos vencidos', ["clave='respaldos'", "clave like 'observado:%'", "titulo='Compromiso vencido: Decisión ZZ' and nivel='alta'"].map(w => n('ecom', 'alertas', `resuelta is null and ${w}`)), [1, 1, 1])
   hace('ecom', `update public.decisiones set cumplida=true where ${dz}`); como(u.ecom, "select to_json(public.actualizar_alertas()::text)"); igual('alertas: el compromiso cumplido se cierra', n('ecom', 'alertas', "resuelta is null and clave like 'compromiso:%'"), 0)
   igual('último ingreso: solo administración', [val('ecom', 'select public.ultimos_ingresos()'), typeof val('admin', 'select public.ultimos_ingresos()')], ['42501', 'object'])
+  {
+    const pdf = Buffer.from('%PDF-1.4 prueba'), url = p => new URL('http://x/storage/v1/object/' + p)
+    const sube = async (r, ruta, tipo = 'application/pdf', c = pdf) => { const x = await almacen(u[r] ?? null, 'POST', url('respaldos/' + ruta), c, tipo); return x.s === 200 ? 'subió' : x.d.statusCode }
+    const abre = async (r, ruta) => { const x = await almacen(u[r] ?? null, 'POST', url('sign/respaldos/' + ruta), '{"expiresIn":300}', ''); if (x.s !== 200) return false; const y = await almacen(null, 'GET', url(x.d.signedURL.slice(8)), '', ''); return y.bytes.equals(pdf) }
+    const borra = async (r, ruta) => (await almacen(u[r], 'DELETE', url('respaldos'), JSON.stringify({ prefixes: [ruta] }), '')).d.length
+    const adj = (r, o, id, ruta, v = 'null', enlace = 'null') => hace(r, `insert into public.evidencias(objeto,objeto_id,titulo,enlace,archivo,valor) values('${o}',${id},'Arch ZZ',${enlace},'${ruta}',${v})`)
+    const E = u.ecom + '/1/factura.pdf', I = u.ialab + '/1/informe.pdf', S = u.ecom + '/2/suelto.pdf', A = u.ecom + '/3/acta.pdf', todos = f => Promise.all(['admin', 'ecom', 'ialab', 'fonplata', 'inscripto', 'ajeno', 'nadie'].map(f))
+    igual('archivos: sube ECOM e IALAB, cada quien en su carpeta', [await sube('ecom', E), await sube('ialab', I), await sube('ecom', S), await sube('ecom', A), await sube('ialab', u.ecom + '/9/x.pdf'), await sube('fonplata', u.fonplata + '/1/x.pdf'), await sube('inscripto', u.inscripto + '/1/x.pdf'), await sube('ajeno', u.ajeno + '/1/x.pdf'), await sube('nadie', 'x/x.pdf')], ['subió', 'subió', 'subió', 'subió', '403', '403', '403', '403', '403'])
+    igual('archivos: formato, tamaño y sin reemplazo', [await sube('ecom', u.ecom + '/4/x.html', 'text/html'), await sube('ecom', u.ecom + '/4/x.svg', 'image/svg+xml'), await sube('ecom', u.ecom + '/4/x.pdf', 'application/pdf', Buffer.alloc(20971521)), await sube('ecom', E)], ['415', '415', '413', '403'])
+    igual('archivos: sin adjuntar, solo lo ve quien lo subió', await todos(r => abre(r, E)), [false, true, false, false, false, false, false])
+    igual('archivos: no se adjunta uno ajeno, inexistente ni junto con un enlace', [adj('ialab', 'producto', 204, E), adj('admin', 'producto', 204, E), adj('ecom', 'producto', 204, 'no/existe.pdf'), adj('ecom', 'producto', 204, S, 'null', "'https://x.org/a'"), hace('ecom', "insert into public.evidencias(objeto,objeto_id,titulo) values('producto',204,'Arch ZZ')")], ['P0001', 'P0001', 'P0001', '23514', '23514'])
+    igual('archivos: se adjuntan y no se usan dos veces', [adj('ecom', 'rubro', 1, E, 10), adj('ialab', 'producto', 204, I), adj('ecom', 'producto', 204, E)], [1, 1, 'P0001'])
+    igual('archivos: el comprobante en revisión lo ve solo ECOM', await todos(r => abre(r, E)), [true, true, false, false, false, false, false])
+    igual('archivos: el respaldo en revisión lo ven ECOM e IALAB', await todos(r => abre(r, I)), [true, true, true, false, false, false, false])
+    revisar('ecom', `archivo='${I}'`); igual('archivos: aprobado, también lo ve FONPLATA', await todos(r => abre(r, I)), [true, true, true, true, false, false, false])
+    igual('archivos: en uso no se borra; el suelto, solo su autor', [await borra('ialab', I), await borra('ecom', E), await borra('ialab', S), await borra('ecom', S)], [0, 0, 0, 1])
+    igual('archivos: nadie los modifica', como(u.ecom, `with x as (update storage.objects set name='z' returning 1) select count(*) from x`).datos, 0)
+    igual('archivos: el acta puede ser un archivo', [hace('ecom', `insert into public.decisiones(tipo,titulo,visible_fonplata,acta_archivo) values('hito','Arch ZZ',true,'${A}')`), hace('ialab', `insert into public.decisiones(tipo,titulo,acta_archivo) values('hito','x','${A}')`), await abre('ialab', A), await abre('fonplata', A), hace('ecom', "update public.decisiones set estado='aprobada' where titulo='Arch ZZ'"), await abre('fonplata', A), hace('ecom', "update public.decisiones set acta_archivo=null where titulo='Arch ZZ'"), hace('ecom', "update public.decisiones set cumplida=true where titulo='Arch ZZ'")], [1, 'P0001', true, false, 1, true, 'P0001', 1])
+    igual('archivos: al eliminar el respaldo se puede borrar el archivo', [hace('ecom', `delete from public.evidencias where archivo='${E}'`), await borra('ecom', E)], [1, 1])
+    psql("delete from public.evidencias where titulo='Arch ZZ'; delete from public.decisiones where titulo='Arch ZZ'")
+  }
   igual('anónimo no accede a nada nuevo', [...['evidencias', 'requisitos', 'pilotos', 'experiencias', 'mediciones', 'decisiones', 'componentes_banco', 'municipios'].map(t => como(null, `select count(*) from public.${t}`).code), como(null, 'select public.resultado_pilotos()').code, como(null, "select public.certificar('zz')").code], Array(10).fill('42501'))
   // Gestión de usuarios, por la API completa.
   const web = servir(); await new Promise(r => web.on('listening', r)); const B = `http://127.0.0.1:${process.env.DEMO_API || 54320}`

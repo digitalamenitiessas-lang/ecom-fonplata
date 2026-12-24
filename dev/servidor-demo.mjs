@@ -29,12 +29,17 @@ export function iniciar() {
     create table auth.users(id uuid primary key default gen_random_uuid(), email text unique, email_confirmed_at timestamptz, encrypted_password text not null default 'demo-local', last_sign_in_at timestamptz);
     create table auth.sessions(id uuid primary key default gen_random_uuid(), user_id uuid);
     grant usage on schema auth, public to service_role;
-    create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;`)
+    create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+    create schema storage; grant usage on schema storage to anon, authenticated, service_role;
+    create table storage.buckets(id text primary key, name text not null, public boolean default false, file_size_limit bigint, allowed_mime_types text[]);
+    create table storage.objects(id uuid primary key default gen_random_uuid(), bucket_id text references storage.buckets(id), name text, owner_id text, created_at timestamptz default now(), unique (bucket_id, name));
+    alter table storage.objects enable row level security; grant all on storage.objects to anon, authenticated, service_role;
+    create function storage.foldername(name text) returns text[] language sql immutable as $$ select (string_to_array(name, '/'))[1:cardinality(string_to_array(name, '/')) - 1] $$;`)
   for (const carpeta of ['migrations', 'privado']) {
     const d = path.join(raiz, 'supabase', carpeta)
     const orden = ['proyecto.sql', 'internos.sql', 'datos.sql', 'personas.sql', 'evidencias.sql']
     const lista = carpeta === 'migrations' ? fs.readdirSync(d).sort() : orden.filter(f => fs.existsSync(path.join(d, f)))
-    for (const f of lista) if (f.endsWith('.sql')) psql(fs.readFileSync(path.join(d, f), 'utf8'))
+    for (const f of lista) if (/^[\w.]+$/.test(f) && f.endsWith('.sql')) psql(fs.readFileSync(path.join(d, f), 'utf8'))
   }
   psql(`insert into public.invitaciones(email,nombre,rol) values ('admin@demo.local','Administración (demo)','admin'),('ecom@demo.local','Equipo ECOM (demo)','ecom'),('ialab@demo.local','UBA IALAB (demo)','ialab'),('fonplata@demo.local','FONPLATA (demo)','fonplata');
     insert into auth.users(email,email_confirmed_at) select email, now() from public.invitaciones;
@@ -88,16 +93,41 @@ export function rest(uid, metodo, url, cuerpo, representacion) {
   return como(uid, cola(`update ${t} set (${cols}) = row(${Object.keys(filas[0]).map(c => `(select ${id(c)} from ${j})`).join(',')})${donde}`))
 }
 
+/** Subconjunto de Supabase Storage. Los permisos los decide la base; el contenido queda en memoria. */
+const archivos = new Map(), firmas = new Map()
+export async function almacen(uid, metodo, url, cuerpo, tipo) {
+  const [, , , , a, b, ...r] = decodeURIComponent(url.pathname).split('/'), mal = (s, m) => ({ s: 400, d: { statusCode: String(s), error: m, message: m } })
+  const negado = x => x.ok ? null : mal(403, x.message)
+  if (a === 'sign' && metodo === 'GET') { const f = firmas.get(url.searchParams.get('token')); return f && f.vence > Date.now() && archivos.has(f.ruta) ? { s: 200, ...archivos.get(f.ruta) } : mal(400, 'InvalidJWT') }
+  if (a === 'sign') {
+    const ruta = r.join('/'), x = como(uid, `select count(*) from storage.objects where bucket_id=${lit(b)} and name=${lit(ruta)}`)
+    if (!x.ok || !x.datos) return mal(404, 'Object not found')
+    const t = Math.random().toString(36).slice(2); firmas.set(t, { ruta, vence: Date.now() + JSON.parse(cuerpo).expiresIn * 1000 }); return { s: 200, d: { signedURL: `/object/sign/${b}/${ruta}?token=${t}` } }
+  }
+  if (metodo === 'DELETE') { const x = como(uid, `with x as (delete from storage.objects where bucket_id=${lit(a)} and name in (${JSON.parse(cuerpo).prefixes.map(lit).join(',')}) returning name) select coalesce(json_agg(x),'[]') from x`); return negado(x) ?? { s: 200, d: x.datos } }
+  let bytes = cuerpo
+  if (/multipart/.test(tipo)) { const f = [...(await new Response(cuerpo, { headers: { 'content-type': tipo } }).formData()).values()].find(v => typeof v !== 'string'); bytes = Buffer.from(await f.arrayBuffer()); tipo = f.type }
+  const ruta = [b, ...r].join('/'), d = JSON.parse(psql(`select row_to_json(b) from storage.buckets b where id=${lit(a)}`) || 'null')
+  if (!d) return mal(404, 'Bucket not found')
+  if (bytes.length > d.file_size_limit) return mal(413, 'The object exceeded the maximum allowed size')
+  if (!d.allowed_mime_types.includes(tipo)) return mal(415, `mime type ${tipo} is not supported`)
+  const x = como(uid, `with x as (insert into storage.objects(bucket_id,name,owner_id) values (${lit(a)},${lit(ruta)},${lit(uid)}) returning 1) select count(*) from x`)
+  if (x.ok) archivos.set(ruta, { tipo, bytes }); return negado(x) ?? { s: 200, d: { Key: `${a}/${ruta}`, Id: '1' } }
+}
+
 export function servir() {
   const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url')
   const ficha = u => ({ id: u.id, email: u.email, aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '' })
   const sub = q => { if (q.headers.apikey === SERVICIO && !q.headers.authorization) return SERVICIO; try { return JSON.parse(Buffer.from((q.headers.authorization || '').split('.')[1], 'base64url')).sub } catch { return null } }
   return http.createServer((q, r) => {
-    let c = ''; q.on('data', d => c += d); q.on('end', () => {
+    const partes = []; q.on('data', d => partes.push(d)); q.on('end', () => {
+      const crudo = Buffer.concat(partes)
       const fin = (s, o) => { r.writeHead(s, { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'access-control-allow-headers': '*, authorization', 'access-control-allow-methods': '*' }); r.end(s === 204 ? '' : JSON.stringify(o)) }
       try {
         if (q.method === 'OPTIONS') return fin(200, {})
-        const url = new URL(q.url, 'http://x'), cuerpo = c ? JSON.parse(c) : null
+        const url = new URL(q.url, 'http://x')
+        if (url.pathname.startsWith('/storage/v1/')) return almacen(sub(q), q.method, url, crudo, q.headers['content-type'] || '').then(x => { if (!x.bytes) return fin(x.s, x.d); r.writeHead(200, { 'content-type': x.tipo }); r.end(x.bytes) }, e => fin(500, { message: String(e) }))
+        const c = crudo.toString(), cuerpo = c ? JSON.parse(c) : null
         if (url.pathname === '/auth/v1/token') {
           const u = cuerpo.refresh_token ? JSON.parse(psql(`select row_to_json(u) from auth.users u where id=${lit(cuerpo.refresh_token)}`)) : usuario(cuerpo.email)
           if (!u || (cuerpo.password !== undefined && u.encrypted_password !== cuerpo.password)) return fin(400, { code: 'invalid_credentials', error_code: 'invalid_credentials', msg: 'Invalid login credentials' })

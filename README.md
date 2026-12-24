@@ -51,7 +51,11 @@ Ningún avance cuenta sin un respaldo aprobado por una persona distinta de quien
 - **Pilotos**: la mejora exige muestra completa, 15% menos de tiempo neto y no perder calidad ni trazabilidad. Una experiencia evaluada queda cerrada.
 - **Decisiones**: una vez tomadas, con su acta, no se modifican.
 
-Los respaldos son enlaces `https://` a la carpeta compartida: la plataforma no guarda archivos.
+Los respaldos y las actas se cargan como archivo (PDF, JPG, PNG, WebP, Word o Excel, hasta 20 MB) o como enlace `https://` (`20261224100000_archivos.sql`, `src/Archivo.tsx`).
+
+- Los archivos están en el depósito privado `respaldos` de Supabase Storage. Cada uno se lee con los permisos de su respaldo o decisión, mediante una dirección que vence a los 5 minutos.
+- Un archivo subido no se reemplaza. Uno en uso no se borra.
+- La copia de la base no incluye los archivos: hay que copiar el depósito aparte.
 
 ## Redacción de informes con IA
 

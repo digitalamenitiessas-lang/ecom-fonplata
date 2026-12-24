@@ -76,12 +76,12 @@ export const PIEZAS: Pieza[] = [
 
   { id: 'evidencias-cobertura', seccion: 'evidencias', t: 'Productos con respaldo', texto: 'Cuenta cuántos productos comprometidos ya tienen un documento aprobado.', en: '[data-foco=cobertura]' },
   { id: 'evidencias-lista', seccion: 'evidencias', t: 'Respaldos', texto: 'Cada uno abre el documento original e indica quién lo cargó y quién lo revisó.', edita: 'Se aprueban u observan desde acá. Quien cargó un respaldo no puede aprobarlo.', en: '[data-foco=lista]' },
-  { id: 'evidencias-cargar', seccion: 'evidencias', t: 'Cargar un respaldo', texto: 'ECOM e IALAB los cargan desde el producto o la meta, en Plan de trabajo. ECOM carga además los comprobantes de gasto y los requisitos, en Presupuesto.', roles: EI },
+  { id: 'evidencias-cargar', seccion: 'evidencias', t: 'Cargar un respaldo', texto: 'ECOM e IALAB los cargan desde el producto o la meta, en Plan de trabajo. ECOM carga además los comprobantes de gasto y los requisitos, en Presupuesto. Se sube un archivo (PDF, JPG, PNG, WebP, Word o Excel, hasta 20 MB) o se pega un enlace.', roles: EI },
 
   { id: 'pilotos-lista', seccion: 'pilotos', t: 'Experiencias del piloto', texto: 'Cada experiencia compara los promedios sin IA y con IA, y dice si cumple la mejora comprometida.', edita: 'Se da por evaluada cuando la muestra está completa. Desde ese momento no se modifica.', en: '[data-foco^="piloto:"]' },
   { id: 'pilotos-mediciones', seccion: 'pilotos', t: 'Mediciones', texto: 'En «Mediciones y datos» se fija la muestra y se carga cada actuación con su tiempo, calidad y fuente. No escriba nombres.', roles: EI, en: '.experiencias article' },
 
-  { id: 'decisiones-registrar', seccion: 'decisiones', t: 'Registrar decisión', texto: 'Se guarda como propuesta. Para aprobarla o rechazarla hace falta el enlace del acta.', roles: E, en: '.titulo .acciones .boton' },
+  { id: 'decisiones-registrar', seccion: 'decisiones', t: 'Registrar decisión', texto: 'Se guarda como propuesta. Para aprobarla o rechazarla hace falta el acta, como archivo o como enlace.', roles: E, en: '.titulo .acciones .boton' },
   { id: 'decisiones-lista', seccion: 'decisiones', t: 'Decisiones del comité', texto: 'Toque una para leer su fundamento, su acta y su plazo.', edita: 'Una decisión tomada no se modifica: solo se marca si se cumplió y si FONPLATA la ve.', en: '[data-foco=lista]' },
 
   { id: 'formacion-sedes', seccion: 'formacion', t: 'Ediciones', texto: 'Elija la sede del curso que quiere ver.', en: '.filtros' },

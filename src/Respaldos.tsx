@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { ExternalLink, FileCheck2 } from 'lucide-react'
+import { FileCheck2 } from 'lucide-react'
 import { dinero, fecha, gestiona, hacer, mensajeError, num, sb, type Fila, type Perfil } from './base'
 import { Campo, Estado, Falla, Formulario, Modal, Vacio } from './ui'
+import { Abrir, conDocumento, Documento, quitar } from './Archivo'
 
 export type Objeto = 'producto' | 'meta' | 'rubro' | 'requisito'
 export const hoy = () => new Date().toLocaleDateString('sv')
@@ -20,13 +21,13 @@ export function Respaldo({ e, yo, cambio, de }: { e: Fila; yo: Perfil; cambio: (
   const propio = e.autor === yo.id, revisa = gestiona(yo.rol) && !propio
   const revisar = async (p_aprobar: boolean, p_observacion = '') => { await hacer(sb.rpc('revisar_evidencia', { p_id: e.id, p_aprobar, p_observacion })); cambio() }
   const intentar = (p: () => Promise<unknown>) => { setVa(true); setFalla(''); p().catch(x => setFalla(mensajeError(x))).finally(() => setVa(false)) }
-  return <li className="respaldo" data-foco={`evidencia:${e.id}`}><div className="respaldo-t"><div>{de && <small>{de}</small>}<a href={e.enlace} target="_blank" rel="noreferrer">{e.titulo}<ExternalLink size={14} aria-label="Abre en otra pestaña" /></a>
+  return <li className="respaldo" data-foco={`evidencia:${e.id}`}><div className="respaldo-t"><div>{de && <small>{de}</small>}<Abrir enlace={e.enlace} archivo={e.archivo}>{e.titulo}</Abrir>
     <small>{e.valor != null && <b>{e.objeto === 'rubro' ? dinero(e.valor) : num(e.valor)}. </b>}{fecha(e.fecha)}. {e.autor_nombre}{e.revisado && `. Revisó ${e.revisado_por}`}</small></div><Estado e={e.estado} /></div>
     {e.detalle && <p className="texto">{e.detalle}</p>}{e.observacion && <p className="nota">Observación: {e.observacion}</p>}{falla && <Falla>{falla}</Falla>}
     {obs ? <Formulario boton="Enviar observación" enviar={async d => { await revisar(false, d.o); setObs(false) }}><Campo t="Qué falta o no corresponde"><textarea name="o" rows={2} required /></Campo></Formulario>
       : <div className="acciones">{revisa && e.estado !== 'aprobado' && <button className="boton sec" disabled={va} onClick={() => intentar(() => revisar(true))}>Aprobar</button>}
         {revisa && e.estado !== 'observado' && <button className="enlace" onClick={() => setObs(true)}>{e.estado === 'aprobado' ? 'Quitar la aprobación' : 'Observar'}</button>}
-        {propio && e.estado !== 'aprobado' && <button className="enlace" disabled={va} onClick={() => intentar(async () => { await hacer(sb.from('evidencias').delete().eq('id', e.id)); cambio() })}>Eliminar</button>}
+        {propio && e.estado !== 'aprobado' && <button className="enlace" disabled={va} onClick={() => intentar(async () => { await hacer(sb.from('evidencias').delete().eq('id', e.id)); await quitar(e.archivo); cambio() })}>Eliminar</button>}
         {propio && e.estado === 'en_revision' && gestiona(yo.rol) && <small>Lo tiene que revisar otra persona de ECOM.</small>}</div>}</li>
 }
 
@@ -34,12 +35,12 @@ export function Respaldos({ objeto, id, t, lista, yo, cerrar, cambio }: { objeto
   const suyos = lista.filter(e => e.objeto === objeto && e.objeto_id === id), cantidad = objeto === 'meta' || objeto === 'rubro'
   return <Modal t="Respaldos" cerrar={cerrar} ancho><p><b>{t}</b></p>
     {suyos.length ? <ul className="respaldos">{suyos.map(e => <Respaldo key={e.id} e={e} yo={yo} cambio={cambio} />)}</ul> : <Vacio titulo="Todavía no tiene respaldos" />}
-    {puedeCargar(yo, objeto) && <><h3>{objeto === 'rubro' ? 'Agregar comprobante' : 'Agregar respaldo'}</h3><Formulario limpiar boton="Enviar a revisión" enviar={async d => {
+    {puedeCargar(yo, objeto) && <><h3>{objeto === 'rubro' ? 'Agregar comprobante' : 'Agregar respaldo'}</h3><Formulario limpiar boton="Enviar a revisión" espera="Enviando" enviar={async d => {
       const valor = cantidad ? cantidadDe(d.valor) : null
       if (cantidad && !(valor! > 0)) throw new Error('Escriba una cantidad mayor que cero.')
-      await hacer(sb.from('evidencias').insert({ objeto, objeto_id: id, titulo: d.titulo.trim(), enlace: d.enlace.trim(), detalle: d.detalle.trim(), fecha: d.fecha, valor })); cambio()
-    }}><Campo t="Documento"><input name="titulo" maxLength={200} placeholder={objeto === 'rubro' ? 'Factura, recibo u orden de pago' : 'Acta, informe, resolución o reporte'} required /></Campo>
-      <Campo t="Enlace" ayuda="Dirección del archivo en la carpeta compartida. Tiene que empezar con https://"><input name="enlace" type="url" pattern="https://.*" required /></Campo>
+      await conDocumento(d, doc => hacer(sb.from('evidencias').insert({ objeto, objeto_id: id, titulo: d.titulo.trim(), ...doc, detalle: d.detalle.trim(), fecha: d.fecha, valor }))); cambio()
+    }}><Campo t="Qué documento es"><input name="titulo" maxLength={200} placeholder={objeto === 'rubro' ? 'Factura, recibo u orden de pago' : 'Acta, informe, resolución o reporte'} required /></Campo>
+      <Documento t={objeto === 'rubro' ? 'Comprobante' : 'Documento'} obligatorio />
       <div className="par"><Campo t="Fecha del documento"><input name="fecha" type="date" defaultValue={hoy()} max={hoy()} required /></Campo>{cantidad && <Campo t={objeto === 'rubro' ? 'Monto en dólares' : 'Cantidad que suma'}><input name="valor" inputMode="decimal" required /></Campo>}</div>
       <Campo t="Detalle" ayuda="Opcional. FONPLATA lo lee cuando se aprueba. No escriba datos personales."><textarea name="detalle" rows={2} maxLength={3000} /></Campo></Formulario></>}</Modal>
 }
