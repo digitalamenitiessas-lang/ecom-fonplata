@@ -34,8 +34,8 @@ export function Elegir({ valor, opciones, cambiar, etiqueta, editable }: { valor
     {opciones.map(o => <option key={o} value={o}>{nombreEstado(o)}</option>)}</select>{error && <small role="alert">{error}</small>}</span>
 }
 
-export const Medidor = ({ v, max, etiqueta }: { v: number; max: number; etiqueta: string }) =>
-  <div className="medidor" role="meter" aria-label={etiqueta} aria-valuenow={v} aria-valuemin={0} aria-valuemax={max}><i style={{ width: Math.min(100, max ? v / max * 100 : 0) + '%' }} /></div>
+export const Medidor = ({ v, max, etiqueta, marca = 0 }: { v: number; max: number; etiqueta: string; marca?: number }) =>
+  <div className="medidor" role="meter" aria-label={etiqueta} aria-valuenow={v} aria-valuemin={0} aria-valuemax={max}><i style={{ width: Math.min(100, max ? v / max * 100 : 0) + '%' }} />{marca > 0 && marca < max && <s style={{ left: marca / max * 100 + '%' }} />}</div>
 
 export function BarrasH({ datos, limite = 10 }: { datos: { n: string; c: number }[]; limite?: number }) {
   const [todo, setTodo] = useState(false); const max = Math.max(1, ...datos.map(d => d.c)); const ver = todo ? datos : datos.slice(0, limite)

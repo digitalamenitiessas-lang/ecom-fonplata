@@ -5,7 +5,7 @@ export type Pieza = { id: string; seccion: string; t: string; texto: string; edi
 const E: RolGuia[] = ['admin', 'ecom'], EI: RolGuia[] = [...E, 'ialab'], T: RolGuia[] = [...EI, 'fonplata']
 
 export const SECCIONES: Record<string, { t: string; texto: string; roles: RolGuia[] }> = {
-  tablero: { t: 'Tablero', texto: 'Resume el proyecto: etapa, avance, metas, pendientes y últimos movimientos.', roles: T },
+  tablero: { t: 'Tablero', texto: 'Resume el proyecto según la etapa: qué tiene que hacer cada uno, camino a la aprobación, metas y su ritmo, cobertura territorial y resumen para imprimir.', roles: T },
   alertas: { t: 'Alertas', texto: 'Avisa sobre vencimientos, datos faltantes y contradicciones. Se revisa todos los días a las 8.', roles: E },
   asuntos: { t: 'Observaciones', texto: 'Reúne las observaciones de FONPLATA, las consultas y las definiciones pendientes, con su estado y respuesta.', roles: T },
   datos: { t: 'Datos de ECOM', texto: 'Lista la información que ECOM tiene que completar para responder a FONPLATA.', roles: EI },
@@ -34,10 +34,13 @@ export const PIEZAS: Pieza[] = [
   { id: 'chat', seccion: '*', t: 'Chat de consultas', texto: 'Pregunte con sus palabras sobre el proyecto o sobre cómo usar la plataforma. La respuesta abre la pantalla que corresponde y resalta el dato. Admite 100 consultas por día.', roles: EI, en: '.chat-boton' },
   { id: 'ayuda', seccion: '*', t: 'Botón de ayuda', texto: 'Tóquelo en cualquier pantalla y elija lo que quiera entender. También permite repetir este recorrido.', en: '.ayuda-boton' },
 
-  { id: 'tablero-estado', seccion: 'tablero', t: 'Estado general', texto: 'Muestra la etapa de la operación y cuánto se avanzó en actividades, productos y presupuesto.', edita: 'La etapa se cambia con el selector.', en: '.hero' },
-  { id: 'tablero-metas', seccion: 'tablero', t: 'Metas comprometidas', texto: 'Compara lo alcanzado con lo comprometido en cada indicador.', edita: 'No se escriben a mano: salen de los certificados, los pilotos, los productos y los respaldos aprobados.', en: '[data-foco=metas]' },
+  { id: 'tablero-estado', seccion: 'tablero', t: 'Estado general', texto: 'Muestra la etapa de la operación y las cifras que importan en ese momento: antes de la aprobación, las respuestas al Banco; después, la ejecución.', edita: 'La etapa se cambia con el selector. Una vez aprobada la operación, ahí mismo se carga la fecha de inicio.', en: '.hero' },
+  { id: 'tablero-hoy', seccion: 'tablero', t: 'Qué tengo que hacer', texto: 'Reúne las acciones que le pidieron, los vencimientos de los próximos 14 días, los mensajes sin leer y lo que espera su revisión. Lo vencido aparece primero.', en: '[data-foco=hoy]' },
+  { id: 'tablero-resumen', seccion: 'tablero', t: 'Resumen para imprimir', texto: 'Arma una hoja con el estado del proyecto. La versión para FONPLATA incluye solo lo que el Banco puede ver.', en: '.hero-t .boton' },
+  { id: 'tablero-metas', seccion: 'tablero', t: 'Metas comprometidas', texto: 'Compara lo alcanzado con lo comprometido. Durante la ejecución indica si cada meta va en ritmo o atrasada según el plan de trabajo.', edita: 'No se escriben a mano: salen de los certificados, los pilotos, los productos y los respaldos aprobados.', en: '[data-foco=metas]' },
   { id: 'tablero-proximo', seccion: 'tablero', t: 'Próximo desembolso', texto: 'Muestra cuántos requisitos del próximo tramo están cumplidos.', en: '[data-foco=proximo]' },
-  { id: 'tablero-pendientes', seccion: 'tablero', t: 'Por resolver', texto: 'Muestra hasta seis temas pendientes o en preparación. La lista completa está en Observaciones.', en: '[data-foco=pendientes]' },
+  { id: 'tablero-aprobacion', seccion: 'tablero', t: 'Camino a la aprobación', texto: 'Durante la formulación, muestra cómo está la respuesta a cada observación del Banco. ECOM e IALAB ven también las definiciones abiertas y los datos que faltan.', en: '[data-foco=aprobacion]' },
+  { id: 'tablero-cobertura', seccion: 'tablero', t: 'Cobertura territorial', texto: 'Muestra los 70 municipios y distingue los que tienen agentes formados, los que solo participaron en cursos anteriores y los que no tienen participantes.', en: '[data-foco=cobertura]' },
   { id: 'tablero-movimientos', seccion: 'tablero', t: 'Últimos movimientos', texto: 'Los cinco informes o conversaciones con actividad más reciente. Toque uno para abrirlo.', en: '[data-foco=movimientos]' },
   { id: 'tablero-formacion', seccion: 'tablero', t: 'Formación', texto: 'Resume cada curso e indica si es un antecedente o suma a las metas de la cooperación.', en: '[data-foco=formacion]' },
 
@@ -117,10 +120,10 @@ export const PIEZAS: Pieza[] = [
 
 /** Paradas del recorrido de primer ingreso, en orden. */
 export const RECORRIDOS: Record<RolGuia, string[]> = {
-  admin: ['menu', 'tablero-estado', 'alertas-lista', 'asuntos-lista', 'datos-lista', 'plan-productos', 'presupuesto-perfil', 'evidencias-lista', 'formacion-edicion', 'informes-nuevo', 'mensajes-nuevo', 'usuarios-crear', 'chat', 'ayuda'],
-  ecom: ['menu', 'tablero-estado', 'alertas-lista', 'asuntos-lista', 'datos-lista', 'plan-productos', 'presupuesto-perfil', 'evidencias-lista', 'formacion-edicion', 'informes-nuevo', 'mensajes-nuevo', 'chat', 'ayuda'],
-  ialab: ['menu', 'tablero-estado', 'plan-productos', 'evidencias-lista', 'pilotos-lista', 'formacion-edicion', 'asistente-revisar', 'informes-nuevo', 'mensajes-nuevo', 'chat', 'ayuda'],
-  fonplata: ['menu', 'tablero-estado', 'asuntos-lista', 'plan-productos', 'presupuesto-perfil', 'evidencias-lista', 'informes-lista', 'mensajes-nuevo', 'ayuda'],
+  admin: ['menu', 'tablero-estado', 'tablero-hoy', 'alertas-lista', 'asuntos-lista', 'datos-lista', 'plan-productos', 'presupuesto-perfil', 'evidencias-lista', 'formacion-edicion', 'informes-nuevo', 'mensajes-nuevo', 'usuarios-crear', 'chat', 'ayuda'],
+  ecom: ['menu', 'tablero-estado', 'tablero-hoy', 'alertas-lista', 'asuntos-lista', 'datos-lista', 'plan-productos', 'presupuesto-perfil', 'evidencias-lista', 'formacion-edicion', 'informes-nuevo', 'mensajes-nuevo', 'chat', 'ayuda'],
+  ialab: ['menu', 'tablero-estado', 'tablero-hoy', 'plan-productos', 'evidencias-lista', 'pilotos-lista', 'formacion-edicion', 'asistente-revisar', 'informes-nuevo', 'mensajes-nuevo', 'chat', 'ayuda'],
+  fonplata: ['menu', 'tablero-estado', 'tablero-hoy', 'asuntos-lista', 'plan-productos', 'presupuesto-perfil', 'evidencias-lista', 'informes-lista', 'mensajes-nuevo', 'ayuda'],
   inscripto: ['menu', 'curso-encuentros', 'novedades-lista', 'mensajes-nuevo', 'ayuda'],
 }
 export const puedeVer = (p: { roles?: RolGuia[] }, rol: RolGuia) => !p.roles || p.roles.includes(rol)

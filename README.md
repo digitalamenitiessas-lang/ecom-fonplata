@@ -81,6 +81,15 @@ create extension if not exists pg_net; create extension if not exists pg_cron;
 select cron.schedule('alertas-diarias', '0 11 * * *', $$select app.tarea_diaria('https://<proyecto>.supabase.co/functions/v1/alertas')$$);
 ```
 
+## Tablero
+
+El Tablero cambia según la etapa del proyecto y la institución (`20261224090000_tablero.sql`, `src/avance.ts`).
+
+- **En formulación** muestra el camino a la aprobación. **En ejecución**, el mes en curso, las metas y los atrasos.
+- **Ritmo:** compara cada meta con un avance parejo dentro de los meses que le asigna el plan de trabajo. Necesita la fecha de inicio, que ECOM carga en el Tablero.
+- **Cobertura:** muestra los 70 municipios, solo con cantidades.
+- **Resumen para imprimir:** la versión para FONPLATA incluye solo lo marcado como visible para el Banco.
+
 ## Conversaciones y acciones
 
 En Mensajes se escribe a personas elegidas o a instituciones completas (`20261224080000_cadenas.sql`).

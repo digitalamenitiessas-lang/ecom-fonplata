@@ -317,6 +317,23 @@ try {
     psql(`update public.perfiles set activo=false where id='${u.ialab}'`); igual('cadena: al suspender a alguien deja de leer', n('ialab', 'hilos'), 0); psql(`update public.perfiles set activo=true where id='${u.ialab}'`)
     psql("delete from public.hilos where asunto='Cadena ZZ'; delete from public.dispositivos; delete from app.avisos")
   }
+  // Tablero.
+  {
+    const { transcurrido, mesActual, ritmo, demoradas } = await import('../src/avance.ts'), roles = ['admin', 'ecom', 'ialab', 'fonplata', 'inscripto', 'ajeno'], cob = r => como(u[r], 'select public.cobertura()'), c = cob('ecom').datos
+    igual('tablero: la cobertura la ve el equipo, no los inscriptos', roles.map(r => cob(r).ok), [true, true, true, true, false, false])
+    igual('tablero: 70 municipios, solo cantidades', [c.municipios.length, Object.keys(c).sort(), [...new Set(c.municipios.flatMap(Object.keys))].sort()], [70, ['municipios', 'personas', 'sin_municipio'], ['certificados', 'n', 'personas']])
+    igual('tablero: cada persona se cuenta una vez', [c.municipios.reduce((a, m) => a + m.personas, 0) + c.sin_municipio, c.personas], [c.personas, real('select count(distinct persona_id) from public.inscripciones')])
+    igual('tablero: los municipios formados coinciden con la meta', c.municipios.filter(m => m.certificados).length, real("select actual from public.metas where fuente='municipios'"))
+    igual('tablero: solo ECOM carga el inicio', ['ialab', 'fonplata', 'inscripto', 'ecom'].map(r => hace(r, "update public.proyecto set inicio='2027-02-01'")), [0, 0, 0, 1]); psql('update public.proyecto set inicio=null')
+    igual('tablero: cada meta tiene sus meses del plan', real("select json_agg(json_build_array(mes_desde,mes_hasta) order by id) from public.metas"), [[2, 5], [4, 5], [2, 5], [1, 4], [1, 4], [8, 8], [8, 8], [8, 9], [4, 9]])
+    psql("insert into public.asuntos(tipo,titulo,visible_fonplata) values ('definicion','ZZ interno',false),('observacion','ZZ visible',true)")
+    igual('tablero: la versión para FONPLATA coincide con lo que puede ver', como(u.ecom, "select count(*) from public.asuntos where visible_fonplata").datos, n('fonplata', 'asuntos')); psql("delete from public.asuntos where titulo like 'ZZ %'")
+    const pro = { etapa: 'ejecucion', inicio: '2027-02-01' }, m = { objetivo: 800, actual: 0, mes_desde: 2, mes_hasta: 5 }, en = (d, x = {}) => ritmo({ ...m, ...x }, transcurrido(pro, d))
+    igual('ritmo: sin inicio o fuera de ejecución no se mide', [transcurrido({ etapa: 'ejecucion' }), transcurrido({ etapa: 'aprobado', inicio: '2027-02-01' }), ritmo(m, null)], [null, null, null])
+    igual('ritmo: mes en curso', ['2027-01-31', '2027-02-01', '2027-02-28', '2027-03-01', '2027-10-31'].map(d => mesActual(transcurrido(pro, d))), [0, 1, 1, 2, 9])
+    igual('ritmo: espera, avanza parejo y no pasa del objetivo', [en('2027-02-15').e, en('2027-03-01').esperado, en('2027-05-01').esperado, en('2027-05-01').e, en('2027-05-01', { actual: 400 }).e, en('2027-07-01').esperado, en('2027-12-01').esperado, en('2027-02-02', { actual: 800 }).e], ['espera', 0, 400, 'atrasada', 'bien', 800, 800, 'cumplida'])
+    igual('ritmo: una actividad se atrasa al terminar su último mes', ['2027-02-28', '2027-03-01'].map(d => demoradas([{ estado: 'pendiente', mes_fin: 1 }, { estado: 'completada', mes_fin: 1 }], transcurrido(pro, d)).length), [0, 1])
+  }
   // Alertas automáticas.
   const abiertas = w => n('ecom', 'alertas', `resuelta is null and descartada is null and ${w}`), tarea = () => real('with x as (insert into app.tareas default values returning id) select to_json(id) from x'), diaria = async t => (await post('/functions/v1/alertas', { tarea: t }))
   igual('alertas: solo ECOM las actualiza', ['ialab', 'fonplata', 'inscripto', 'ajeno'].map(r => como(u[r], 'select public.actualizar_alertas()').code), Array(4).fill('42501'))
